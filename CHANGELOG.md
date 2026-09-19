@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0
+## 1.0.1
 
 - Initial release of `mebabl_social`.
 - Added Mebabl social SDK foundation.

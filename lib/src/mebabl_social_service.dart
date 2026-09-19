@@ -3,6 +3,7 @@ import 'package:mebabl_social/models/comment.dart';
 import 'package:mebabl_social/models/reaction.dart';
 import 'package:mebabl_social/models/repost.dart';
 import 'package:mebabl_social/models/share.dart';
+import 'package:mebabl_social/models/post_social_stats.dart';
 
 
 class MebablSocialService {
@@ -92,4 +93,35 @@ class MebablSocialService {
 
     return Repost.fromJson(response.data as Map<String, dynamic>);
   }
+
+
+  // 
+
+  Future<List<PostSocialStats>> getPostStats(
+  List<String> postIds,
+) async {
+  if (postIds.isEmpty) {
+    return const [];
+  }
+
+  final response = await core.http.get(
+    '/api/sdk/social/posts/stats',
+    queryParameters: {
+      'postIds': postIds.join(','),
+    },
+  );
+
+  final data = response.data as List<dynamic>;
+
+  return data
+      .map(
+        (item) => PostSocialStats.fromJson(
+          item as Map<String, dynamic>,
+        ),
+      )
+      .toList();
+}
+
+
+
 }
