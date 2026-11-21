@@ -1,12 +1,19 @@
 # Changelog
 
-## 1.0.1
+## 1.1.0
+
+- Aligned service calls and models with the current `SdkSocialController` contract.
+- Added `parentCommentId` to the comment response model.
+- Added JSON serialization for all social response models.
+- Added canonical reaction type constants; `Like` matches the backend likes aggregate.
+- Added request validation for comment length, reaction type, pagination, IDs, and post-stat batches.
+- Limited post statistics batches to the backend's 100-ID maximum.
+- Replaced the unavailable HTTP PATCH client call with PUT and documented the backward-compatible controller route change.
+- Clarified that share records an event and does not send a Chat message or invoke the native share sheet.
+- Clarified that nested reply creation and remove-repost are not currently exposed by the backend.
+
+## 1.0.2
 
 - Initial release of `mebabl_social`.
-- Added Mebabl social SDK foundation.
 - Added integration with `mebabl_core`.
-- Added typed social models.
-- Added social service APIs.
-- Added post management functionality.
-- Added application-scoped social operations.
-- Added authentication support through Mebabl Core.
+- Added typed social models and service APIs.

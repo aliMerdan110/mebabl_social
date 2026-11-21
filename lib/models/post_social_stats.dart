@@ -1,3 +1,4 @@
+/// Aggregated social counters and the current user's post state.
 class PostSocialStats {
   final String postId;
   final int likes;
@@ -19,13 +20,13 @@ class PostSocialStats {
 
   factory PostSocialStats.fromJson(Map<String, dynamic> json) {
     return PostSocialStats(
-      postId: json['postId'] as String,
-      likes: (json['likes'] as num?)?.toInt() ?? 0,
-      comments: (json['comments'] as num?)?.toInt() ?? 0,
-      shares: (json['shares'] as num?)?.toInt() ?? 0,
-      reposts: (json['reposts'] as num?)?.toInt() ?? 0,
-      liked: json['liked'] as bool? ?? false,
-      reposted: json['reposted'] as bool? ?? false,
+      postId: _requiredString(json, 'postId'),
+      likes: _integer(json, 'likes'),
+      comments: _integer(json, 'comments'),
+      shares: _integer(json, 'shares'),
+      reposts: _integer(json, 'reposts'),
+      liked: _boolean(json, 'liked'),
+      reposted: _boolean(json, 'reposted'),
     );
   }
 
@@ -40,4 +41,24 @@ class PostSocialStats {
       'reposted': reposted,
     };
   }
+}
+
+String _requiredString(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value is String) return value;
+  throw FormatException('Expected "$key" to be a string.');
+}
+
+int _integer(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value == null) return 0;
+  if (value is num) return value.toInt();
+  throw FormatException('Expected "$key" to be a number.');
+}
+
+bool _boolean(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value == null) return false;
+  if (value is bool) return value;
+  throw FormatException('Expected "$key" to be a boolean.');
 }

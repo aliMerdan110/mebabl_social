@@ -1,7 +1,12 @@
+/// A comment attached to a post.
+///
+/// [parentCommentId] is nullable. The current Social API returns this field,
+/// but its create-comment endpoint does not yet accept a parent comment ID.
 class Comment {
   final String id;
   final String postId;
   final String ownerId;
+  final String? parentCommentId;
   final String text;
   final DateTime createdAt;
   final DateTime? updatedAt;
@@ -10,6 +15,7 @@ class Comment {
     required this.id,
     required this.postId,
     required this.ownerId,
+    this.parentCommentId,
     required this.text,
     required this.createdAt,
     this.updatedAt,
@@ -17,14 +23,44 @@ class Comment {
 
   factory Comment.fromJson(Map<String, dynamic> json) {
     return Comment(
-      id: json['id'] as String,
-      postId: json['postId'] as String,
-      ownerId: json['ownerId'] as String,
-      text: json['text'] as String,
-      createdAt: DateTime.parse(json['createdAt'] as String),
-      updatedAt: json['updatedAt'] == null
-          ? null
-          : DateTime.parse(json['updatedAt'] as String),
+      id: _requiredString(json, 'id'),
+      postId: _requiredString(json, 'postId'),
+      ownerId: _requiredString(json, 'ownerId'),
+      parentCommentId: json['parentCommentId'] as String?,
+      text: _requiredString(json, 'text'),
+      createdAt: _requiredDateTime(json, 'createdAt'),
+      updatedAt: _optionalDateTime(json, 'updatedAt'),
     );
   }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'postId': postId,
+      'ownerId': ownerId,
+      'parentCommentId': parentCommentId,
+      'text': text,
+      'createdAt': createdAt.toIso8601String(),
+      'updatedAt': updatedAt?.toIso8601String(),
+    };
+  }
+}
+
+String _requiredString(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value is String) return value;
+  throw FormatException('Expected "$key" to be a string.');
+}
+
+DateTime _requiredDateTime(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value is String) return DateTime.parse(value);
+  throw FormatException('Expected "$key" to be an ISO-8601 string.');
+}
+
+DateTime? _optionalDateTime(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value == null) return null;
+  if (value is String) return DateTime.parse(value);
+  throw FormatException('Expected "$key" to be null or an ISO-8601 string.');
 }

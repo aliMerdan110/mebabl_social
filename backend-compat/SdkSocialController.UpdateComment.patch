@@ -1,0 +1,8 @@
+--- a/src/Mebabl.Platform.API/Controllers/SdkSocialController.cs
++++ b/src/Mebabl.Platform.API/Controllers/SdkSocialController.cs
+@@
+-    [HttpPatch("comments/{commentId:guid}")]
++    [HttpPut("comments/{commentId:guid}")]
++    [HttpPatch("comments/{commentId:guid}")]
+     public async Task<IActionResult> UpdateComment(
+*** End Patch
