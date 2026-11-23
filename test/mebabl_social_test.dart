@@ -51,6 +51,22 @@ void main() {
       expect(comment.parentCommentId, 'comment-1');
       expect(comment.toJson()['parentCommentId'], 'comment-1');
     });
+
+    test('preserves the deleted-comment tombstone flag', () {
+      final comment = Comment.fromJson({
+        'id': 'comment-deleted',
+        'postId': 'post-1',
+        'ownerId': 'user-1',
+        'parentCommentId': null,
+        'text': '',
+        'createdAt': '2026-09-18T10:00:00Z',
+        'updatedAt': null,
+        'isDeleted': true,
+      });
+
+      expect(comment.isDeleted, isTrue);
+      expect(comment.toJson()['isDeleted'], isTrue);
+    });
   });
 
   group('Share and repost', () {

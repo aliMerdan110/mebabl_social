@@ -1,7 +1,6 @@
 /// A comment attached to a post.
 ///
-/// [parentCommentId] is nullable. The current Social API returns this field,
-/// but its create-comment endpoint does not yet accept a parent comment ID.
+/// [parentCommentId] is nullable and identifies the parent comment for a reply.
 class Comment {
   final String id;
   final String postId;
@@ -10,6 +9,7 @@ class Comment {
   final String text;
   final DateTime createdAt;
   final DateTime? updatedAt;
+  final bool isDeleted;
 
   const Comment({
     required this.id,
@@ -19,6 +19,7 @@ class Comment {
     required this.text,
     required this.createdAt,
     this.updatedAt,
+    this.isDeleted = false,
   });
 
   factory Comment.fromJson(Map<String, dynamic> json) {
@@ -30,6 +31,7 @@ class Comment {
       text: _requiredString(json, 'text'),
       createdAt: _requiredDateTime(json, 'createdAt'),
       updatedAt: _optionalDateTime(json, 'updatedAt'),
+      isDeleted: json['isDeleted'] == true,
     );
   }
 
@@ -42,6 +44,7 @@ class Comment {
       'text': text,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt?.toIso8601String(),
+      'isDeleted': isDeleted,
     };
   }
 }

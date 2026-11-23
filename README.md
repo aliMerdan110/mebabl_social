@@ -15,8 +15,8 @@ Add the package to your app:
 
 ```yaml
 dependencies:
-  mebabl_core: ^1.2.0
-  mebabl_social: ^1.1.0
+  mebabl_core: ^1.0.9
+  mebabl_social: ^1.2.0
 ```
 
 Run:
@@ -41,12 +41,13 @@ final social = MebablSocialService(core: core);
 | Add or change reaction | `react` | `POST /api/sdk/social/posts/{postId}/reactions` |
 | Remove own reaction | `removeReaction` | `DELETE /api/sdk/social/posts/{postId}/reactions` |
 | List reactions | `getReactions` | `GET /api/sdk/social/posts/{postId}/reactions` |
-| Create comment | `createComment` | `POST /api/sdk/social/posts/{postId}/comments` |
+| Create comment or reply | `createComment` | `POST /api/sdk/social/posts/{postId}/comments` |
 | List comments | `getComments` | `GET /api/sdk/social/posts/{postId}/comments` |
 | Update comment | `updateComment` | `PUT /api/sdk/social/comments/{commentId}`* |
 | Delete comment | `deleteComment` | `DELETE /api/sdk/social/comments/{commentId}` |
 | Record share event | `share` | `POST /api/sdk/social/posts/{postId}/shares` |
 | Repost | `repost` | `POST /api/sdk/social/posts/{postId}/reposts` |
+| Remove own repost | `removeRepost` | `DELETE /api/sdk/social/posts/{postId}/reposts` |
 | Read aggregated post stats | `getPostStats` | `GET /api/sdk/social/posts/stats?postIds={id1},{id2}` |
 
 `*` The current API controller exposes the update-comment action as PATCH. The `MebablCore` HTTP client used by this SDK provides PUT, so apply the small backward-compatible server change in [backend-compat/README.md](backend-compat/README.md) to accept PUT as well as PATCH.
@@ -76,6 +77,12 @@ final comment = await social.createComment(
   text: 'Great post!',
 );
 
+final reply = await social.createComment(
+  postId,
+  text: 'I agree.',
+  parentCommentId: comment.id,
+);
+
 final comments = await social.getComments(
   postId,
   page: 1,
@@ -92,18 +99,19 @@ await social.deleteComment(comment.id);
 
 Page must be positive and page size must be between 1 and 100. Comment text must contain between 1 and 5,000 characters after trimming.
 
-The response model includes `parentCommentId`, but the current create-comment request and command accept only `postId` and `text`. Creating nested replies is therefore not available through this backend contract yet.
+The create-comment request accepts an optional `parentCommentId`. The backend validates that the parent comment belongs to the same post and application. Replies are returned in the comments page with their `parentCommentId`; the app can render them nested or indented.
 
 ### Shares and reposts
 
 ```dart
 final shareEvent = await social.share(postId);
 final repost = await social.repost(postId);
+await social.removeRepost(postId);
 ```
 
 `share` records a share event for analytics. It does not deliver the post to a chat conversation and does not invoke Android/iOS share UI. Sending a post through Babilo Chat requires a separate chat-message endpoint that accepts a post reference. The current controller does not expose that operation.
 
-The current backend also does not expose a remove-repost endpoint, so this SDK intentionally does not provide `removeRepost`.
+Removing a repost deletes only the current user's repost. The server enforces identity and ownership constraints.
 
 ### Aggregated post statistics
 

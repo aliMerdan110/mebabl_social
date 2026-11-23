@@ -78,25 +78,36 @@ class MebablSocialService {
   Future<List<Reaction>> getReactions(String postId) async {
     _validateId(postId, 'postId');
 
-    final response = await core.http.get('$_basePath/posts/$postId/reactions');
+    final response = await core.http.get(
+      '$_basePath/posts/$postId/reactions',
+    );
 
-    return _asJsonObjectList(
-      response.data,
-      'reactions',
-    ).map(Reaction.fromJson).toList(growable: false);
+    return _asJsonObjectList(response.data, 'reactions')
+        .map(Reaction.fromJson)
+        .toList(growable: false);
   }
 
-  /// Creates a comment on [postId].
+  /// Creates a comment or a nested reply on [postId].
   ///
-  /// The current API accepts a top-level comment only. Nested replies are not
-  /// exposed by its create-comment request yet.
-  Future<Comment> createComment(String postId, {required String text}) async {
+  /// When [parentCommentId] is supplied, the backend validates that the
+  /// parent belongs to the same post and application.
+  Future<Comment> createComment(
+    String postId, {
+    required String text,
+    String? parentCommentId,
+  }) async {
     _validateId(postId, 'postId');
+    if (parentCommentId != null) {
+      _validateId(parentCommentId, 'parentCommentId');
+    }
     final normalizedText = _validateCommentText(text);
 
     final response = await core.http.post(
       '$_basePath/posts/$postId/comments',
-      data: {'text': normalizedText},
+      data: {
+        'text': normalizedText,
+        if (parentCommentId != null) 'parentCommentId': parentCommentId,
+      },
     );
 
     return Comment.fromJson(_asJsonObject(response.data, 'comment'));
@@ -113,13 +124,15 @@ class MebablSocialService {
 
     final response = await core.http.get(
       '$_basePath/posts/$postId/comments',
-      queryParameters: {'page': page, 'pageSize': pageSize},
+      queryParameters: {
+        'page': page,
+        'pageSize': pageSize,
+      },
     );
 
-    return _asJsonObjectList(
-      response.data,
-      'comments',
-    ).map(Comment.fromJson).toList(growable: false);
+    return _asJsonObjectList(response.data, 'comments')
+        .map(Comment.fromJson)
+        .toList(growable: false);
   }
 
   /// Updates a comment owned by the authenticated user or an authorized
@@ -156,18 +169,32 @@ class MebablSocialService {
   Future<Share> share(String postId) async {
     _validateId(postId, 'postId');
 
-    final response = await core.http.post('$_basePath/posts/$postId/shares');
+    final response = await core.http.post(
+      '$_basePath/posts/$postId/shares',
+    );
 
     return Share.fromJson(_asJsonObject(response.data, 'share'));
   }
 
   /// Creates a repost of [postId] in the authenticated user's social activity.
+  ///
+  /// The operation is idempotent on the backend.
   Future<Repost> repost(String postId) async {
     _validateId(postId, 'postId');
 
-    final response = await core.http.post('$_basePath/posts/$postId/reposts');
+    final response = await core.http.post(
+      '$_basePath/posts/$postId/reposts',
+    );
 
     return Repost.fromJson(_asJsonObject(response.data, 'repost'));
+  }
+
+  /// Removes the authenticated user's repost of [postId].
+  ///
+  /// The backend treats removing a missing repost as an idempotent operation.
+  Future<void> removeRepost(String postId) async {
+    _validateId(postId, 'postId');
+    await core.http.delete('$_basePath/posts/$postId/reposts');
   }
 
   /// Returns aggregated statistics for between 1 and 100 unique post IDs.
@@ -200,10 +227,9 @@ class MebablSocialService {
       },
     );
 
-    return _asJsonObjectList(
-      response.data,
-      'post statistics',
-    ).map(PostSocialStats.fromJson).toList(growable: false);
+    return _asJsonObjectList(response.data, 'post statistics')
+        .map(PostSocialStats.fromJson)
+        .toList(growable: false);
   }
 
   static void _validateId(String value, String parameterName) {
@@ -232,7 +258,10 @@ class MebablSocialService {
     return normalized;
   }
 
-  static void _validatePagination({required int page, required int pageSize}) {
+  static void _validatePagination({
+    required int page,
+    required int pageSize,
+  }) {
     if (page < 1 || pageSize < 1 || pageSize > maximumPageSize) {
       throw ArgumentError(
         'Page must be positive and pageSize must be between 1 and '
@@ -258,8 +287,8 @@ class MebablSocialService {
       throw FormatException('Expected $responseName to be a JSON array.');
     }
 
-    return value
-        .map((item) => _asJsonObject(item, responseName))
-        .toList(growable: false);
+    return value.map((item) => _asJsonObject(item, responseName)).toList(
+          growable: false,
+        );
   }
 }

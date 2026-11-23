@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0
+
+- Added optional `parentCommentId` to `createComment` for nested replies.
+- Added `removeRepost` using the backend DELETE endpoint.
+- Added `Comment.isDeleted` to preserve backend comment tombstone state.
+- Updated documentation to match the current Social API controller contract.
+
+
 ## 1.1.0
 
 - Aligned service calls and models with the current `SdkSocialController` contract.
