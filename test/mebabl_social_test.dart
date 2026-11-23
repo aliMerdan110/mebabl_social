@@ -29,43 +29,103 @@ void main() {
         'text': 'Hello',
         'createdAt': '2026-09-18T10:00:00Z',
         'updatedAt': null,
+        'isDeleted': false,
       });
 
       expect(comment.id, 'comment-1');
       expect(comment.text, 'Hello');
       expect(comment.parentCommentId, isNull);
       expect(comment.updatedAt, isNull);
+      expect(comment.isDeleted, isFalse);
     });
 
-    test('preserves parentCommentId returned by the API', () {
+    test('preserves parentCommentId and deleted state from the API', () {
       final comment = Comment.fromJson({
         'id': 'reply-1',
         'postId': 'post-1',
         'ownerId': 'user-2',
         'parentCommentId': 'comment-1',
-        'text': 'Reply',
+        'text': '',
         'createdAt': '2026-09-18T10:05:00Z',
         'updatedAt': '2026-09-18T10:06:00Z',
-      });
-
-      expect(comment.parentCommentId, 'comment-1');
-      expect(comment.toJson()['parentCommentId'], 'comment-1');
-    });
-
-    test('preserves the deleted-comment tombstone flag', () {
-      final comment = Comment.fromJson({
-        'id': 'comment-deleted',
-        'postId': 'post-1',
-        'ownerId': 'user-1',
-        'parentCommentId': null,
-        'text': '',
-        'createdAt': '2026-09-18T10:00:00Z',
-        'updatedAt': null,
         'isDeleted': true,
       });
 
+      expect(comment.parentCommentId, 'comment-1');
       expect(comment.isDeleted, isTrue);
       expect(comment.toJson()['isDeleted'], isTrue);
+    });
+
+    test('defaults isDeleted to false for older responses', () {
+      final comment = Comment.fromJson({
+        'id': 'comment-legacy',
+        'postId': 'post-1',
+        'ownerId': 'user-1',
+        'text': 'Legacy response',
+        'createdAt': '2026-09-18T10:00:00Z',
+      });
+
+      expect(comment.isDeleted, isFalse);
+    });
+  });
+
+  group('SocialCommentTree', () {
+    Comment makeComment({
+      required String id,
+      String? parentId,
+      required int minute,
+      bool deleted = false,
+    }) {
+      return Comment(
+        id: id,
+        postId: 'post-1',
+        ownerId: 'user-1',
+        parentCommentId: parentId,
+        text: deleted ? '' : id,
+        createdAt: DateTime.utc(2026, 9, 18, 10, minute),
+        isDeleted: deleted,
+      );
+    }
+
+    test('builds recursive replies from a flat collection', () {
+      final comments = [
+        makeComment(id: 'root', minute: 0),
+        makeComment(id: 'reply', parentId: 'root', minute: 1),
+        makeComment(id: 'nested', parentId: 'reply', minute: 2),
+      ];
+
+      final tree = SocialCommentTree.fromComments(comments);
+
+      expect(tree, hasLength(1));
+      expect(tree.single.comment.id, 'root');
+      expect(tree.single.replies.single.comment.id, 'reply');
+      expect(
+        tree.single.replies.single.replies.single.comment.id,
+        'nested',
+      );
+    });
+
+    test('keeps replies whose parent is not in the loaded page', () {
+      final comments = [
+        makeComment(id: 'reply', parentId: 'not-loaded', minute: 1),
+      ];
+
+      final tree = SocialCommentTree.fromComments(comments);
+
+      expect(tree, hasLength(1));
+      expect(tree.single.comment.id, 'reply');
+    });
+
+    test('does not discard deleted parent comments', () {
+      final comments = [
+        makeComment(id: 'root', minute: 0, deleted: true),
+        makeComment(id: 'reply', parentId: 'root', minute: 1),
+      ];
+
+      final tree = SocialCommentTree.fromComments(comments);
+
+      expect(tree.single.isDeleted, isTrue);
+      expect(tree.single.replies.single.comment.id, 'reply');
     });
   });
 

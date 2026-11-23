@@ -1,9 +1,8 @@
-/// Mebabl Social SDK.
-///
-/// Provides typed models and an authenticated service for the social API.
-library mebabl_social;
+// Babilo Social SDK
+// Social interactions API.
 
 export 'models/comment.dart';
+export 'models/comment_tree.dart';
 export 'models/post_social_stats.dart';
 export 'models/reaction.dart';
 export 'models/repost.dart';

@@ -1,25 +1,37 @@
 # mebabl_social
 
-Typed Flutter SDK for the Mebabl Platform Social API. The package reuses an initialized `MebablCore` instance for the configured API base URL, application authentication, token handling, and HTTP transport.
+Typed Flutter SDK for the Mebabl Platform Social API. It reuses one initialized
+`MebablCore` instance for the configured API base URL, user authentication,
+token refresh integration, and HTTP transport.
 
 ## Requirements
 
 - Dart SDK `>=3.8.0 <4.0.0`
 - Flutter
-- `mebabl_core: ^1.0.9`
-- An authenticated application-user session. Social routes are protected by the `ApplicationUser` authorization policy.
+- `mebabl_core: ^1.2.0`
+- An authenticated application-user session
+- The signed-in `mebabl_auth` provider must be registered with `MebablCore`
+  before calling Social methods
 
 ## Installation
 
-Add the package to your app:
+In the app's `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  mebabl_core: ^1.0.9
+  mebabl_core: ^1.2.0
   mebabl_social: ^1.2.0
 ```
 
-Run:
+For a local monorepo/workspace, use a path dependency instead:
+
+```yaml
+dependencies:
+  mebabl_social:
+    path: ../mebabl_social
+```
+
+Then run:
 
 ```bash
 flutter pub get
@@ -27,81 +39,122 @@ flutter pub get
 
 ## Initialization
 
-Initialize `MebablCore` using the configuration and initialization flow already used by your application. Then pass that initialized instance to the Social service:
+Initialize Core and register the user auth provider before constructing Social:
 
 ```dart
-// `core` is the initialized MebablCore instance used by your app.
+final core = await MebablCore.initialize();
+final auth = MebablAuthService(core: core);
+core.addAuthProvider(auth);
+
 final social = MebablSocialService(core: core);
 ```
 
-## Features currently exposed by the backend
+All Social API requests explicitly use `MebablAuthMode.user`. An Application
+JWT is not sufficient for these endpoints. Missing or expired user sessions
+are handled by the configured Core/Auth integration.
 
-| Feature | SDK method | API route |
+## Implemented backend contract
+
+The methods below map to the current `SdkSocialController` at
+`/api/sdk/social`:
+
+| Feature | SDK method | HTTP route |
 |---|---|---|
-| Add or change reaction | `react` | `POST /api/sdk/social/posts/{postId}/reactions` |
-| Remove own reaction | `removeReaction` | `DELETE /api/sdk/social/posts/{postId}/reactions` |
-| List reactions | `getReactions` | `GET /api/sdk/social/posts/{postId}/reactions` |
-| Create comment or reply | `createComment` | `POST /api/sdk/social/posts/{postId}/comments` |
-| List comments | `getComments` | `GET /api/sdk/social/posts/{postId}/comments` |
-| Update comment | `updateComment` | `PUT /api/sdk/social/comments/{commentId}`* |
-| Delete comment | `deleteComment` | `DELETE /api/sdk/social/comments/{commentId}` |
-| Record share event | `share` | `POST /api/sdk/social/posts/{postId}/shares` |
-| Repost | `repost` | `POST /api/sdk/social/posts/{postId}/reposts` |
-| Remove own repost | `removeRepost` | `DELETE /api/sdk/social/posts/{postId}/reposts` |
-| Read aggregated post stats | `getPostStats` | `GET /api/sdk/social/posts/stats?postIds={id1},{id2}` |
+| Create/change reaction | `react` | `POST /posts/{postId}/reactions` |
+| Remove own reaction | `removeReaction` | `DELETE /posts/{postId}/reactions` |
+| List reactions | `getReactions` | `GET /posts/{postId}/reactions?page=&pageSize=` |
+| Create comment/reply | `createComment`, `replyToComment` | `POST /posts/{postId}/comments` |
+| List comments | `getComments` | `GET /posts/{postId}/comments?page=&pageSize=` |
+| Edit comment | `updateComment` | `PATCH /comments/{commentId}` |
+| Delete comment | `deleteComment` | `DELETE /comments/{commentId}` |
+| Record share | `share` | `POST /posts/{postId}/shares` |
+| Create repost | `repost` | `POST /posts/{postId}/reposts` |
+| Remove own repost | `removeRepost` | `DELETE /posts/{postId}/reposts` |
+| Aggregated counters/current-user state | `getPostStats` | `GET /posts/stats?postIds={id1},{id2}` |
 
-`*` The current API controller exposes the update-comment action as PATCH. The `MebablCore` HTTP client used by this SDK provides PUT, so apply the small backward-compatible server change in [backend-compat/README.md](backend-compat/README.md) to accept PUT as well as PATCH.
+The controller requires the `ApplicationUser` authorization policy. The
+backend enforces application isolation, ownership, and permissions; client
+validation is for early feedback and is not a security boundary.
 
-## Usage
-
-### Likes and reactions
+## Reactions
 
 ```dart
 final reaction = await social.react(
   postId,
-  type: SocialReactionType.like,
+  type: SocialReactionType.love,
+);
+
+final firstPage = await social.getReactions(
+  postId,
+  page: 1,
+  pageSize: 30,
 );
 
 await social.removeReaction(postId);
-
-final reactions = await social.getReactions(postId);
 ```
 
-`SocialReactionType.like` sends the exact value `Like`, which is the value currently counted by the backend's likes aggregate. Other reaction values are supported by the API, but are not included in that likes counter unless the backend's aggregation logic is changed.
+The backend keeps one active reaction per user and post. Calling `react`
+again with a different type changes that user's reaction. The canonical `Like`
+value is the one counted by the current `likes` aggregate; other values such as
+`Love`, `Laugh`, `Wow`, `Sad`, and `Angry` are separate reaction types.
 
-### Comments
+Reaction pages are ordered newest first by the backend. Page numbers start at
+1; page size must be between 1 and 100. The endpoint returns a raw JSON array,
+not a total-count envelope.
+
+## Comments and replies
 
 ```dart
-final comment = await social.createComment(
+final root = await social.createComment(
   postId,
-  text: 'Great post!',
+  text: 'A top-level comment',
 );
 
-final reply = await social.createComment(
+final reply = await social.replyToComment(
   postId,
-  text: 'I agree.',
-  parentCommentId: comment.id,
+  parentCommentId: root.id,
+  text: 'A reply to the comment',
 );
 
-final comments = await social.getComments(
+final page1 = await social.getComments(
   postId,
   page: 1,
-  pageSize: 20,
+  pageSize: 30,
 );
 
 final updated = await social.updateComment(
-  comment.id,
-  text: 'Updated comment',
+  reply.id,
+  text: 'An updated reply',
 );
 
-await social.deleteComment(comment.id);
+await social.deleteComment(reply.id);
 ```
 
-Page must be positive and page size must be between 1 and 100. Comment text must contain between 1 and 5,000 characters after trimming.
+The backend accepts `ParentCommentId` and verifies that the parent belongs to
+the same post. `getComments` returns a flat page. The response includes
+`parentCommentId` and `isDeleted`; deleted comments have an empty text value
+from the current handler.
 
-The create-comment request accepts an optional `parentCommentId`. The backend validates that the parent comment belongs to the same post and application. Replies are returned in the comments page with their `parentCommentId`; the app can render them nested or indented.
+To display a nested structure, combine the loaded pages and project them into
+a tree:
 
-### Shares and reposts
+```dart
+final allLoadedComments = [...page1, ...page2];
+final roots = SocialCommentTree.fromComments(allLoadedComments);
+
+for (final rootNode in roots) {
+  print(rootNode.comment.text);
+  for (final replyNode in rootNode.replies) {
+    print(replyNode.comment.text);
+  }
+}
+```
+
+`SocialCommentTree` is a local projection only. It does not fetch additional
+pages or change backend data. If a parent is not among the loaded comments, the
+reply is returned as a root node so it is not lost.
+
+## Shares and reposts
 
 ```dart
 final shareEvent = await social.share(postId);
@@ -109,11 +162,15 @@ final repost = await social.repost(postId);
 await social.removeRepost(postId);
 ```
 
-`share` records a share event for analytics. It does not deliver the post to a chat conversation and does not invoke Android/iOS share UI. Sending a post through Babilo Chat requires a separate chat-message endpoint that accepts a post reference. The current controller does not expose that operation.
+`share` records a social share event for analytics and may create a backend
+notification. It does not send a Chat message and does not invoke the native
+Android/iOS share sheet. Sending a post in Chat is a separate feature of
+`mebabl_chat`.
 
-Removing a repost deletes only the current user's repost. The server enforces identity and ownership constraints.
+`repost` is idempotent for the authenticated user and post. `removeRepost`
+only removes the current user's repost.
 
-### Aggregated post statistics
+## Aggregated statistics
 
 ```dart
 final stats = await social.getPostStats([
@@ -126,19 +183,42 @@ for (final item in stats) {
   print(item.comments);
   print(item.shares);
   print(item.reposts);
-  print(item.liked); // State for the authenticated user.
-  print(item.reposted); // State for the authenticated user.
+  print(item.liked); // Current user's state.
+  print(item.reposted); // Current user's state.
 }
 ```
 
-The API accepts between 1 and 100 unique post IDs per request. The service removes duplicate IDs before sending the comma-separated `postIds` query parameter.
+The service removes duplicate IDs before sending the comma-separated query
+parameter. The backend accepts 1 to 100 IDs per request.
+
+## Features not exposed by the current backend contract
+
+This package intentionally does not invent API routes for functionality that
+is not present in the inspected `SdkSocialController` and corresponding
+`Features/SdkSocial` handlers. The following require backend endpoints and
+server-side authorization/data models before they can be added to the SDK:
+
+- Follow/unfollow users and follower/following lists.
+- User mentions and mention search/suggestions.
+- Save/unsave posts and saved-post lists.
+- Social feed retrieval/ranking and post create/update/delete.
+- Comment reactions.
+- A paged response containing total counts or cursor pagination (the current
+  Social controller exposes page-number pagination for comments and reactions).
+- A Social-specific SignalR event stream. Social mutations currently create
+  notification outbox records where applicable; clients can consume those via
+  `mebabl_notifications` when the notification backend contract is available.
+
+Post content, post media upload, and feed operations belong to their own API
+module and are not silently implemented through these interaction routes.
 
 ## Error handling
 
-HTTP and authentication errors are propagated by `MebablCore`. SDK-side argument validation throws `ArgumentError`; malformed or unexpected response payloads throw `FormatException`.
+HTTP/authentication errors are propagated by `MebablCore` as
+`MebablException`. SDK argument validation throws `ArgumentError`; malformed
+or unexpected response payloads throw `FormatException`.
 
-Handle these errors in the app's repository or state-management layer. Do not treat a successful local tap as a successful server mutation until the returned `Future` completes.
-
-## Scope and responsibilities
-
-This package contains client models and calls for the Social API only. It does not create posts, upload media, send chat messages, deliver notifications, or implement a feed ranking algorithm. Those responsibilities belong to their respective Mebabl SDK modules and backend APIs.
+Do not treat a local tap as a successful mutation until the returned `Future`
+completes. The service does not perform hidden retries for social writes, so an
+application should avoid blindly retrying non-idempotent comment/share actions
+unless it has its own request strategy.

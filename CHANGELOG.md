@@ -1,11 +1,15 @@
 # Changelog
-
+## 1.2.1
 ## 1.2.0
 
-- Added optional `parentCommentId` to `createComment` for nested replies.
-- Added `removeRepost` using the backend DELETE endpoint.
-- Added `Comment.isDeleted` to preserve backend comment tombstone state.
-- Updated documentation to match the current Social API controller contract.
+- Explicitly sends the Application User JWT for every Social API request.
+- Added paginated reaction retrieval using the backend's `page` and `pageSize` contract.
+- Added nested comment creation through `parentCommentId` and `replyToComment`.
+- Added `removeRepost` using the backend DELETE route.
+- Corrected comment updates to use HTTP PATCH, matching `SdkSocialController` and `MebablCore`.
+- Added `isDeleted` to the comment model.
+- Added `SocialCommentTree` to project flat, paginated comments into a recursive local tree.
+- Updated documentation to distinguish implemented backend APIs from features that require additional backend endpoints.
 
 
 ## 1.1.0

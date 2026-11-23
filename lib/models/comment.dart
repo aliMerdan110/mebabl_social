@@ -1,6 +1,8 @@
-/// A comment attached to a post.
+/// A comment or nested reply attached to a post.
 ///
-/// [parentCommentId] is nullable and identifies the parent comment for a reply.
+/// The backend returns comments as a flat, paginated collection. Use
+/// [SocialCommentTree] to build a nested representation from one or more
+/// loaded pages.
 class Comment {
   final String id;
   final String postId;
@@ -27,11 +29,11 @@ class Comment {
       id: _requiredString(json, 'id'),
       postId: _requiredString(json, 'postId'),
       ownerId: _requiredString(json, 'ownerId'),
-      parentCommentId: json['parentCommentId'] as String?,
+      parentCommentId: _optionalString(json, 'parentCommentId'),
       text: _requiredString(json, 'text'),
       createdAt: _requiredDateTime(json, 'createdAt'),
       updatedAt: _optionalDateTime(json, 'updatedAt'),
-      isDeleted: json['isDeleted'] == true,
+      isDeleted: _optionalBool(json, 'isDeleted') ?? false,
     );
   }
 
@@ -55,6 +57,13 @@ String _requiredString(Map<String, dynamic> json, String key) {
   throw FormatException('Expected "$key" to be a string.');
 }
 
+String? _optionalString(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value == null) return null;
+  if (value is String) return value;
+  throw FormatException('Expected "$key" to be a string or null.');
+}
+
 DateTime _requiredDateTime(Map<String, dynamic> json, String key) {
   final value = json[key];
   if (value is String) return DateTime.parse(value);
@@ -66,4 +75,11 @@ DateTime? _optionalDateTime(Map<String, dynamic> json, String key) {
   if (value == null) return null;
   if (value is String) return DateTime.parse(value);
   throw FormatException('Expected "$key" to be null or an ISO-8601 string.');
+}
+
+bool? _optionalBool(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value == null) return null;
+  if (value is bool) return value;
+  throw FormatException('Expected "$key" to be a boolean or null.');
 }
