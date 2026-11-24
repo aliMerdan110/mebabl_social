@@ -12,6 +12,8 @@ class Comment {
   final DateTime createdAt;
   final DateTime? updatedAt;
   final bool isDeleted;
+  final int reactionCount;
+  final String? myReaction;
 
   const Comment({
     required this.id,
@@ -22,6 +24,8 @@ class Comment {
     required this.createdAt,
     this.updatedAt,
     this.isDeleted = false,
+    this.reactionCount = 0,
+    this.myReaction,
   });
 
   factory Comment.fromJson(Map<String, dynamic> json) {
@@ -34,6 +38,8 @@ class Comment {
       createdAt: _requiredDateTime(json, 'createdAt'),
       updatedAt: _optionalDateTime(json, 'updatedAt'),
       isDeleted: _optionalBool(json, 'isDeleted') ?? false,
+      reactionCount: _optionalInt(json, 'reactionCount') ?? 0,
+      myReaction: _optionalString(json, 'myReaction'),
     );
   }
 
@@ -47,6 +53,8 @@ class Comment {
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt?.toIso8601String(),
       'isDeleted': isDeleted,
+      'reactionCount': reactionCount,
+      'myReaction': myReaction,
     };
   }
 }
@@ -82,4 +90,11 @@ bool? _optionalBool(Map<String, dynamic> json, String key) {
   if (value == null) return null;
   if (value is bool) return value;
   throw FormatException('Expected "$key" to be a boolean or null.');
+}
+
+int? _optionalInt(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value == null) return null;
+  if (value is num) return value.toInt();
+  throw FormatException('Expected "$key" to be a number or null.');
 }

@@ -66,6 +66,24 @@ void main() {
       });
 
       expect(comment.isDeleted, isFalse);
+      expect(comment.reactionCount, 0);
+      expect(comment.myReaction, isNull);
+    });
+
+    test('parses comment reaction aggregates when returned by the API', () {
+      final comment = Comment.fromJson({
+        'id': 'comment-with-reactions',
+        'postId': 'post-1',
+        'ownerId': 'user-1',
+        'text': 'Hello',
+        'createdAt': '2026-09-18T10:00:00Z',
+        'reactionCount': 7,
+        'myReaction': 'Love',
+      });
+
+      expect(comment.reactionCount, 7);
+      expect(comment.myReaction, 'Love');
+      expect(comment.toJson()['reactionCount'], 7);
     });
   });
 

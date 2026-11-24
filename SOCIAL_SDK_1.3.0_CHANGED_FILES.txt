@@ -1,0 +1,22 @@
+# mebabl_social 1.3.0 — changed/new files
+# Paths relative to the mebabl_social package root
+pubspec.yaml
+README.md
+CHANGELOG.md
+lib/mebabl_social.dart
+lib/src/mebabl_social_service.dart
+lib/models/comment.dart
+lib/models/bookmark.dart
+lib/models/comment_reaction.dart
+lib/models/follow_request.dart
+lib/models/follow_result.dart
+lib/models/muted_user.dart
+lib/models/social_connection_user.dart
+lib/models/social_graph_stats.dart
+lib/models/social_hashtag.dart
+lib/models/social_mention.dart
+lib/models/social_poll.dart
+lib/models/social_post.dart
+lib/models/user_privacy.dart
+test/mebabl_social_test.dart
+test/social_api_models_test.dart
