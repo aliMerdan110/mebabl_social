@@ -16,6 +16,9 @@ class SocialPost {
   final DateTime createdAt;
   final String visibility;
   final List<SocialPostAttachment> attachments;
+  final String? authorUsername;
+  final String? authorDisplayName;
+  final String? authorPhotoUrl;
 
   const SocialPost({
     required this.id,
@@ -24,6 +27,9 @@ class SocialPost {
     required this.visibility,
     required this.attachments,
     this.text,
+    this.authorUsername,
+    this.authorDisplayName,
+    this.authorPhotoUrl,
   });
 
   factory SocialPost.fromJson(Map<String, dynamic> json) {
@@ -38,6 +44,9 @@ class SocialPost {
       text: _optionalString(json, 'text'),
       createdAt: _requiredDateTime(json, 'createdAt'),
       visibility: _requiredString(json, 'visibility'),
+      authorUsername: _optionalString(json, 'authorUsername'),
+      authorDisplayName: _optionalString(json, 'authorDisplayName'),
+      authorPhotoUrl: _optionalString(json, 'authorPhotoUrl'),
       attachments: (rawAttachments as List<dynamic>? ?? const [])
           .map((item) => SocialPostAttachment.fromJson(_asMap(item, 'attachment')))
           .toList(growable: false),
@@ -50,6 +59,9 @@ class SocialPost {
         'text': text,
         'createdAt': createdAt.toIso8601String(),
         'visibility': visibility,
+        'authorUsername': authorUsername,
+        'authorDisplayName': authorDisplayName,
+        'authorPhotoUrl': authorPhotoUrl,
         'attachments': attachments.map((item) => item.toJson()).toList(),
       };
 }

@@ -230,7 +230,9 @@ class MebablSocialService {
     );
   }
 
-  /// Reads aggregate counters. With a public token, current-user flags are false.
+  /// Reads aggregate counters and viewer-specific state such as `liked`.
+  /// This endpoint must use the User JWT; an Application token can return
+  /// global counts but cannot identify the current viewer's reaction.
   Future<List<PostSocialStats>> getPostStats(List<String> postIds) async {
     final normalizedIds = postIds.map((id) => id.trim()).toSet().toList();
     if (normalizedIds.isEmpty) return const [];
@@ -248,7 +250,7 @@ class MebablSocialService {
     final response = await core.http.get(
       '$_path/posts/stats',
       queryParameters: {'postIds': normalizedIds.join(',')},
-      authMode: _publicReadAuthMode,
+      authMode: MebablAuthMode.user,
     );
     return _asJsonObjectList(response.data, 'post statistics')
         .map(PostSocialStats.fromJson)
