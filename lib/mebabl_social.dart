@@ -18,5 +18,6 @@ export 'models/social_hashtag.dart';
 export 'models/social_mention.dart';
 export 'models/social_poll.dart';
 export 'models/social_post.dart';
+export 'models/social_user_search_result.dart';
 export 'models/user_privacy.dart';
 export 'src/mebabl_social_service.dart';

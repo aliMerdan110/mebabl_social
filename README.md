@@ -116,6 +116,24 @@ the value counted by the current `likes` aggregate.
 Comment reaction values are `Like`, `Love`, `Haha`, `Wow`, `Sad` and `Angry`.
 They are distinct from post reactions (which use `Laugh`, not `Haha`).
 
+### User discovery
+
+| SDK method | HTTP method and route | Authentication |
+|---|---|---|
+| `searchUsers` | `GET /users/search?q=&page=&pageSize=` | User |
+
+`searchUsers` returns a public-safe application-user projection containing
+`userId`, `username`, `displayName`, `avatarUrl`, `bio`, `isPrivateAccount`,
+`isFollowing` and `hasPendingFollowRequest`. Email, account identifiers and
+authentication fields are never returned. Private accounts may be discovered,
+but their content remains protected by the backend's follow/privacy policy.
+The app uses this result to select recipients before creating a Chat
+conversation; Chat authorization still runs on the server.
+
+```dart
+final matches = await social.searchUsers('ali', page: 1, pageSize: 30);
+```
+
 ### Follow graph and mute
 
 | SDK method | HTTP method and route | Authentication |
@@ -261,9 +279,12 @@ boundary; server-side authorization and validation remain authoritative.
 
 This service intentionally follows the inspected `SdkSocialController` and
 its DTOs/handlers. It does not invent endpoints for social block/unblock,
-post creation/media upload, user search/mention suggestions, notification
-transport, chat delivery, story publishing or a SignalR Social stream. Those
-belong to their own SDK/API modules or require dedicated backend routes.
+post creation/media upload, mention suggestions, notification transport, chat
+delivery, story publishing or a SignalR Social stream. Those belong to their
+own SDK/API modules or require dedicated backend routes. User discovery is
+exposed by `searchUsers`; profile reads/edits are exposed by the separate
+Profiles API and are currently consumed through the app authentication/profile
+controller rather than this Social service.
 
 ## Error handling
 

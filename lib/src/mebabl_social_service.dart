@@ -16,6 +16,7 @@ import 'package:mebabl_social/models/social_hashtag.dart';
 import 'package:mebabl_social/models/social_mention.dart';
 import 'package:mebabl_social/models/social_poll.dart';
 import 'package:mebabl_social/models/social_post.dart';
+import 'package:mebabl_social/models/social_user_search_result.dart';
 import 'package:mebabl_social/models/user_privacy.dart';
 
 /// Canonical reaction values understood by the post Social API.
@@ -323,6 +324,39 @@ class MebablSocialService {
   // ---------------------------------------------------------------------------
   // Follow graph, requests, graph statistics and mute
   // ---------------------------------------------------------------------------
+
+  /// Searches public-safe application-user projections for discovery and
+  /// starting direct conversations. This endpoint always requires a User JWT.
+  Future<List<SocialUserSearchResult>> searchUsers(
+    String query, {
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    final normalizedQuery = query.trim();
+    if (normalizedQuery.length < 2 || normalizedQuery.length > 80 ||
+        normalizedQuery.runes.any(_isControlRune)) {
+      throw ArgumentError.value(
+        query,
+        'query',
+        'Search text must contain 2 to 80 printable characters.',
+      );
+    }
+    if (page < 1 || pageSize < 1 || pageSize > 50) {
+      throw ArgumentError('Page must be positive and pageSize must be between 1 and 50.');
+    }
+    final response = await core.http.get(
+      '$_path/users/search',
+      queryParameters: {
+        'q': normalizedQuery,
+        'page': page,
+        'pageSize': pageSize,
+      },
+      authMode: MebablAuthMode.user,
+    );
+    return _asJsonObjectList(response.data, 'user search results')
+        .map(SocialUserSearchResult.fromJson)
+        .toList(growable: false);
+  }
 
   Future<FollowResult> followUser(String targetUserId) async {
     _validateId(targetUserId, 'targetUserId');

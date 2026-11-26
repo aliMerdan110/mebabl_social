@@ -205,4 +205,23 @@ void main() {
       expect(poll.options.first.percentage, isNull);
     });
   });
+  group('User discovery', () {
+    test('parses only the public-safe SearchUsers result DTO', () {
+      final user = SocialUserSearchResult.fromJson({
+        'userId': '20000000-0000-0000-0000-000000000001',
+        'username': 'sam',
+        'displayName': 'Sam',
+        'avatarUrl': 'https://cdn.example.test/avatar.jpg',
+        'bio': 'Hello',
+        'isPrivateAccount': true,
+        'isFollowing': false,
+        'hasPendingFollowRequest': true,
+      });
+
+      expect(user.displayLabel, 'Sam');
+      expect(user.isPrivateAccount, isTrue);
+      expect(user.hasPendingFollowRequest, isTrue);
+      expect(user.toJson().containsKey('email'), isFalse);
+    });
+  });
 }
