@@ -67,9 +67,9 @@ class SocialPost {
 
 /// A post attachment is a reference to a Project-wide MediaAsset.
 ///
-/// `mediaAssetId` is nullable only so older server records can still be read
-/// during the migration window. Social SDK 2.x never uploads or resolves legacy
-/// Storage V1 file identifiers.
+/// `mediaAssetId` is nullable only for historical server records that have not
+/// yet been migrated. The SDK never exposes or resolves legacy file identifiers,
+/// storage paths, or server-provided attachment URLs.
 class SocialPostAttachment {
   final String id;
   final String type;

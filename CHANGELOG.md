@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.2
+
+- Require Project Media SDK `mebabl_storage ^2.0.2`.
+- Remove the remaining old Storage API URL from Social test fixtures.
+- Keep media delivery asset-ID based; server content URLs are ignored and never serialized.
+- Allow per-attachment User-token delivery when a post was loaded through a user-only endpoint.
+- Align package repository and issue-tracker metadata with the Babilo SDK repository.
+
+
 ## 2.0.1
 
 - Replace six nullable collection-entry guards with Dart null-aware map elements.

@@ -203,12 +203,15 @@ class MebablSocialService {
   Future<MebablMediaDeliveryLink> createAttachmentDeliveryLink(
     SocialPostAttachment attachment, {
     MebablMediaVariantKind? variantKind,
+    bool? authenticated,
   }) {
     final mediaId = _requireAttachmentMediaId(attachment);
     return _mediaService.createDeliveryLink(
       mediaId: mediaId,
       variantKind: variantKind,
-      authenticated: !usePublicApplicationTokenForPublicReads,
+      // By default, mirror the configured public-read mode. Pass true for
+      // attachments obtained through user-only reads such as the home feed.
+      authenticated: authenticated ?? !usePublicApplicationTokenForPublicReads,
     );
   }
 
@@ -216,7 +219,7 @@ class MebablSocialService {
     final mediaId = attachment.mediaAssetId?.trim();
     if (mediaId == null || mediaId.isEmpty) {
       throw StateError(
-        'This attachment is not backed by Project Media. Legacy Storage V1 attachments are not supported.',
+        'This attachment has no Project Media asset reference and cannot be delivered through Project Media.',
       );
     }
     _validateId(mediaId, 'mediaAssetId');

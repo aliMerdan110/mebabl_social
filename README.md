@@ -9,7 +9,7 @@ public Application JWT, authenticated User JWT, token storage and HTTP transport
 - Dart SDK `>=3.8.1 <4.0.0`
 - Flutter
 - `mebabl_core: ^1.4.0`
-- `mebabl_storage: ^2.0.1`
+- `mebabl_storage: ^2.0.2`
 - Register the signed-in `mebabl_auth` provider with `MebablCore` before using
   methods that require an Application User JWT.
 
@@ -18,7 +18,7 @@ public Application JWT, authenticated User JWT, token storage and HTTP transport
 ```yaml
 dependencies:
   mebabl_core: ^1.4.0
-  mebabl_storage: ^2.0.1
+  mebabl_storage: ^2.0.2
   mebabl_social: ^2.0.0
 ```
 
@@ -298,8 +298,9 @@ boundary; server-side authorization and validation remain authoritative.
 
 Post creation, reading, updating and deletion use the existing Content API. New
 post media is uploaded through the unified Project Media SDK and attached by
-`mediaAssetIds`; Social SDK 2.x does not upload to Storage V1 or persist physical
-file paths or media URLs.
+`mediaAssetIds`. Social SDK does not persist physical storage paths, object keys, or
+server-provided content URLs. Media delivery is requested through the Project Media
+SDK using the asset ID and a short-lived delivery link.
 
 ```dart
 final storage = MebablStorageService(core: core);
@@ -320,6 +321,8 @@ final post = await social.createPost(
 final delivery = await social.createAttachmentDeliveryLink(
   post.attachments.first,
   variantKind: MebablMediaVariantKind.thumbnail,
+  // Set true when the post was read with the User JWT (for example, getFeed).
+  authenticated: true,
 );
 final imageUrl = delivery.url;
 
@@ -335,15 +338,17 @@ storage.dispose();
 `createPost` accepts only Project Media IDs. The backend verifies Project and
 Account ownership, moderation state and processing readiness; client-side checks
 are not an authorization boundary. Delivery links are short-lived capabilities
-and must not be persisted or logged. The backend currently fixes the attachment
+and must not be persisted or logged. When public-read mode is enabled, pass
+`authenticated: true` for media attached to posts loaded through user-only reads
+such as `getFeed`; the default follows the configured public-read mode. The backend currently fixes the attachment
 set at post creation; it does not expose an individual attachment detach or
 replacement endpoint. Deleting a post makes its attachments inactive, but does
 not delete the underlying reusable MediaAssets.
 
-`SocialPostAttachment.mediaAssetId` is nullable only while older server records
-remain readable during migration. The SDK does not expose `StorageFileId`,
-legacy storage paths, or direct attachment URLs. A legacy attachment cannot be
-resolved through the Project Media delivery helper.
+`SocialPostAttachment.mediaAssetId` is nullable only for historical records that
+are still returned while backend migration is in progress. The SDK does not expose
+legacy file identifiers, legacy paths, or attachment URLs. An attachment without
+a `mediaAssetId` cannot be delivered; there is no fallback to an older storage route.
 
 ## Features outside these APIs
 

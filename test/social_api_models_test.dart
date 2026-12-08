@@ -37,24 +37,42 @@ void main() {
 
 
   group('SocialPostAttachment', () {
-    test('tolerates legacy response fields without exposing Storage V1 APIs', () {
+    test('never exposes server content URLs; delivery is resolved from MediaAsset ID', () {
       final attachment = SocialPostAttachment.fromJson({
         'id': '30000000-0000-0000-0000-000000000003',
-        'storageFileId': '40000000-0000-0000-0000-000000000001',
+        'type': 'Image',
+        'order': 0,
+        'name': 'photo.jpg',
+        'contentType': 'image/jpeg',
+        'size': 64,
+        'isPublic': true,
+        'createdAt': '2026-11-24T10:00:00Z',
+        'mediaAssetId': '40000000-0000-0000-0000-000000000001',
+        'url': '/api/sdk/media/40000000-0000-0000-0000-000000000001/content',
+      });
+
+      expect(attachment.isProjectMedia, isTrue);
+      expect(attachment.mediaAssetId, '40000000-0000-0000-0000-000000000001');
+      expect(attachment.toJson().containsKey('url'), isFalse);
+      expect(attachment.toJson().containsKey('path'), isFalse);
+      expect(attachment.toJson().containsKey('storageFileId'), isFalse);
+    });
+
+    test('keeps historical metadata without a legacy delivery fallback', () {
+      final attachment = SocialPostAttachment.fromJson({
+        'id': '30000000-0000-0000-0000-000000000004',
         'type': 'File',
         'order': 0,
-        'name': 'old.pdf',
-        'path': '',
+        'name': 'archive.pdf',
         'contentType': 'application/pdf',
         'size': 64,
         'isPublic': false,
         'createdAt': '2026-11-24T10:00:00Z',
-        'url': '/api/sdk/storage/40000000-0000-0000-0000-000000000001/content',
         'mediaAssetId': null,
       });
 
       expect(attachment.isProjectMedia, isFalse);
-      expect(attachment.toJson().containsKey('storageFileId'), isFalse);
+      expect(attachment.toJson().containsKey('url'), isFalse);
       expect(attachment.toJson().containsKey('path'), isFalse);
     });
   });
@@ -235,7 +253,7 @@ void main() {
         'userId': '20000000-0000-0000-0000-000000000001',
         'username': 'sam',
         'displayName': 'Sam',
-        'avatarUrl': 'https://cdn.example.test/avatar.jpg',
+        'avatarUrl': '/api/sdk/media/50000000-0000-0000-0000-000000000001/content',
         'bio': 'Hello',
         'isPrivateAccount': true,
         'isFollowing': false,
