@@ -1,14 +1,13 @@
-/// Values returned by `PostDto.Visibility`.
+/// Visibility values accepted by the Babilo Content API.
 abstract final class SocialPostVisibility {
   static const String public = 'Public';
   static const String followers = 'Followers';
   static const String private = 'Private';
+
+  static const List<String> values = [public, followers, private];
 }
 
-/// Post projection returned by Social feed, bookmarks and hashtag endpoints.
-///
-/// This is intentionally separate from `mebabl_content.Post`: the Social API
-/// also returns the post visibility value and uses its own attachment DTO.
+/// Post projection returned by Social feeds and Content post endpoints.
 class SocialPost {
   final String id;
   final String ownerId;
@@ -33,7 +32,7 @@ class SocialPost {
   });
 
   factory SocialPost.fromJson(Map<String, dynamic> json) {
-    final rawAttachments = json['attachments'];
+    final rawAttachments = json['attachments'] ?? json['Attachments'];
     if (rawAttachments != null && rawAttachments is! List) {
       throw const FormatException('Expected "attachments" to be an array.');
     }
@@ -66,19 +65,20 @@ class SocialPost {
       };
 }
 
-/// Attachment shape returned by `PostAttachmentDto` in the Social API.
+/// A post attachment is a reference to a Project-wide MediaAsset.
+///
+/// `mediaAssetId` is nullable only so older server records can still be read
+/// during the migration window. Social SDK 2.x never uploads or resolves legacy
+/// Storage V1 file identifiers.
 class SocialPostAttachment {
   final String id;
-  final String? storageFileId;
   final String type;
   final int order;
   final String name;
-  final String path;
   final String? contentType;
   final int size;
   final bool isPublic;
   final DateTime createdAt;
-  final String url;
   final String? mediaAssetId;
 
   const SocialPostAttachment({
@@ -86,45 +86,41 @@ class SocialPostAttachment {
     required this.type,
     required this.order,
     required this.name,
-    required this.path,
     required this.size,
     required this.isPublic,
     required this.createdAt,
-    required this.url,
-    this.storageFileId,
     this.contentType,
     this.mediaAssetId,
   });
 
+  bool get isProjectMedia {
+    final value = mediaAssetId;
+    return value != null && value.trim().isNotEmpty;
+  }
+
   factory SocialPostAttachment.fromJson(Map<String, dynamic> json) {
     return SocialPostAttachment(
       id: _requiredString(json, 'id'),
-      storageFileId: _optionalString(json, 'storageFileId'),
       type: _requiredString(json, 'type'),
       order: _integer(json, 'order'),
       name: _requiredString(json, 'name'),
-      path: _requiredString(json, 'path'),
       contentType: _optionalString(json, 'contentType'),
       size: _integer(json, 'size'),
       isPublic: _boolean(json, 'isPublic'),
       createdAt: _requiredDateTime(json, 'createdAt'),
-      url: _requiredString(json, 'url'),
       mediaAssetId: _optionalString(json, 'mediaAssetId'),
     );
   }
 
   Map<String, dynamic> toJson() => {
         'id': id,
-        'storageFileId': storageFileId,
         'type': type,
         'order': order,
         'name': name,
-        'path': path,
         'contentType': contentType,
         'size': size,
         'isPublic': isPublic,
         'createdAt': createdAt.toIso8601String(),
-        'url': url,
         'mediaAssetId': mediaAssetId,
       };
 }
@@ -135,33 +131,36 @@ Map<String, dynamic> _asMap(dynamic value, String name) {
   throw FormatException('Expected $name to be a JSON object.');
 }
 
+Object? _value(Map<String, dynamic> json, String key) =>
+    json[key] ?? json['${key[0].toUpperCase()}${key.substring(1)}'];
+
 String _requiredString(Map<String, dynamic> json, String key) {
-  final value = json[key];
+  final value = _value(json, key);
   if (value is String) return value;
   throw FormatException('Expected "$key" to be a string.');
 }
 
 String? _optionalString(Map<String, dynamic> json, String key) {
-  final value = json[key];
+  final value = _value(json, key);
   if (value == null) return null;
   if (value is String) return value;
   throw FormatException('Expected "$key" to be a string or null.');
 }
 
 int _integer(Map<String, dynamic> json, String key) {
-  final value = json[key];
+  final value = _value(json, key);
   if (value is num) return value.toInt();
   throw FormatException('Expected "$key" to be a number.');
 }
 
 bool _boolean(Map<String, dynamic> json, String key) {
-  final value = json[key];
+  final value = _value(json, key);
   if (value is bool) return value;
   throw FormatException('Expected "$key" to be a boolean.');
 }
 
 DateTime _requiredDateTime(Map<String, dynamic> json, String key) {
-  final value = json[key];
+  final value = _value(json, key);
   if (value is String) return DateTime.parse(value);
   throw FormatException('Expected "$key" to be an ISO-8601 string.');
 }

@@ -1,4 +1,5 @@
 import 'package:mebabl_core/mebabl_core.dart';
+import 'package:mebabl_storage/mebabl_storage.dart';
 
 import 'package:mebabl_social/models/bookmark.dart';
 import 'package:mebabl_social/models/comment.dart';
@@ -41,10 +42,12 @@ abstract final class SocialReactionType {
 /// mention-inbox mutations.
 class MebablSocialService {
   static const String defaultBasePath = '/api/sdk/social';
+  static const String defaultContentBasePath = '/api/sdk/content/posts';
   static const int maximumPageSize = 100;
   static const int maximumHashtagPageSize = 50;
   static const int maximumPostIdsPerStatsRequest = 100;
   static const int maximumCommentLength = 5000;
+  static const int maximumPostTextLength = 10000;
   static const int maximumReactionTypeLength = 32;
   static const int maximumPollOptions = 10;
   static const int maximumPollQuestionLength = 280;
@@ -57,30 +60,197 @@ class MebablSocialService {
 
   final MebablCore core;
   final String basePath;
+  final String contentBasePath;
   final bool usePublicApplicationTokenForPublicReads;
+  final MebablStorageService _mediaService;
+  final bool _ownsMediaService;
 
   MebablSocialService({
     required this.core,
     this.basePath = defaultBasePath,
+    this.contentBasePath = defaultContentBasePath,
     this.usePublicApplicationTokenForPublicReads = false,
-  }) {
-    if (basePath.trim().isEmpty || !basePath.startsWith('/')) {
+    MebablStorageService? mediaService,
+  })  : _mediaService = mediaService ?? MebablStorageService(core: core),
+        _ownsMediaService = mediaService == null {
+    _validateBasePath(basePath, 'basePath');
+    _validateBasePath(contentBasePath, 'contentBasePath');
+  }
+
+  String get _path => _normalizeBasePath(basePath);
+  String get _contentPath => _normalizeBasePath(contentBasePath);
+
+  /// The unified Project Media service used by social attachment references.
+  /// Inject a shared instance when the application already owns one.
+  MebablStorageService get mediaService => _mediaService;
+
+  /// Closes only the Media service created internally by this Social service.
+  void dispose() {
+    if (_ownsMediaService) _mediaService.dispose();
+  }
+
+  static void _validateBasePath(String value, String parameterName) {
+    if (value.trim().isEmpty || !value.startsWith('/')) {
       throw ArgumentError.value(
-        basePath,
-        'basePath',
-        'basePath must be a non-empty absolute API path.',
+        value,
+        parameterName,
+        '$parameterName must be a non-empty absolute API path.',
       );
     }
   }
 
-  String get _path => basePath.endsWith('/')
-      ? basePath.substring(0, basePath.length - 1)
-      : basePath;
+  static String _normalizeBasePath(String value) => value.endsWith('/')
+      ? value.substring(0, value.length - 1)
+      : value;
 
   MebablAuthMode get _publicReadAuthMode =>
       usePublicApplicationTokenForPublicReads
           ? MebablAuthMode.application
           : MebablAuthMode.user;
+
+  // ---------------------------------------------------------------------------
+  // Posts and Project Media attachments
+  // ---------------------------------------------------------------------------
+
+  /// Creates a post using MediaAsset IDs uploaded through Project Media.
+  ///
+  /// Upload each file with [mediaService] first, wait for processing to finish,
+  /// then pass the ready asset IDs here. The backend revalidates Project,
+  /// Account ownership, moderation and processing state inside its transaction.
+  Future<SocialPost> createPost({
+    String? text,
+    List<String> mediaAssetIds = const [],
+    String visibility = SocialPostVisibility.public,
+  }) async {
+    final normalizedText = _normalizePostText(text);
+    final normalizedMediaIds = _normalizeMediaAssetIds(mediaAssetIds);
+    _validatePostVisibility(visibility);
+    if (normalizedText == null && normalizedMediaIds.isEmpty) {
+      throw ArgumentError('A post must contain text or at least one media attachment.');
+    }
+
+    final response = await core.http.post(
+      _contentPath,
+      data: {
+        'text': normalizedText,
+        'mediaAssetIds': normalizedMediaIds,
+        'visibility': visibility,
+      },
+      authMode: MebablAuthMode.user,
+    );
+    return SocialPost.fromJson(_asJsonObject(response.data, 'post'));
+  }
+
+  /// Reads one post through the Content API's authoritative visibility checks.
+  Future<SocialPost> getPost(String postId) async {
+    _validateId(postId, 'postId');
+    final response = await core.http.get(
+      '$_contentPath/$postId',
+      authMode: _publicReadAuthMode,
+    );
+    return SocialPost.fromJson(_asJsonObject(response.data, 'post'));
+  }
+
+  /// Lists posts visible to the current token under the backend's audience rules.
+  Future<List<SocialPost>> getPosts({int page = 1, int pageSize = 20}) async {
+    _validatePagination(page: page, pageSize: pageSize);
+    final response = await core.http.get(
+      _contentPath,
+      queryParameters: {'page': page, 'pageSize': pageSize},
+      authMode: _publicReadAuthMode,
+    );
+    return _asJsonObjectList(response.data, 'posts')
+        .map(SocialPost.fromJson)
+        .toList(growable: false);
+  }
+
+  /// Updates post text and/or visibility. Attachments are fixed at creation by
+  /// the current backend contract; this method does not silently replace them.
+  Future<SocialPost> updatePost(
+    String postId, {
+    required String? text,
+    String? visibility,
+  }) async {
+    _validateId(postId, 'postId');
+    final normalizedText = _normalizePostText(text);
+    if (visibility != null) _validatePostVisibility(visibility);
+
+    final response = await core.http.put(
+      '$_contentPath/$postId',
+      data: {
+        'text': normalizedText,
+        'visibility': ?visibility,
+      },
+      authMode: MebablAuthMode.user,
+    );
+    return SocialPost.fromJson(_asJsonObject(response.data, 'post'));
+  }
+
+  /// Soft-deletes the post. Its MediaAssets remain independently managed and
+  /// can be deleted through Project Media once no active resources reference them.
+  Future<void> deletePost(String postId) async {
+    _validateId(postId, 'postId');
+    await core.http.delete(
+      '$_contentPath/$postId',
+      authMode: MebablAuthMode.user,
+    );
+  }
+
+  /// Creates a short-lived delivery link for an attachment's original or variant.
+  ///
+  /// The media delivery endpoint is public-token capable for assets that pass
+  /// backend visibility and Storage Rules checks. No attachment URL is persisted.
+  Future<MebablMediaDeliveryLink> createAttachmentDeliveryLink(
+    SocialPostAttachment attachment, {
+    MebablMediaVariantKind? variantKind,
+  }) {
+    final mediaId = _requireAttachmentMediaId(attachment);
+    return _mediaService.createDeliveryLink(
+      mediaId: mediaId,
+      variantKind: variantKind,
+      authenticated: !usePublicApplicationTokenForPublicReads,
+    );
+  }
+
+  static String _requireAttachmentMediaId(SocialPostAttachment attachment) {
+    final mediaId = attachment.mediaAssetId?.trim();
+    if (mediaId == null || mediaId.isEmpty) {
+      throw StateError(
+        'This attachment is not backed by Project Media. Legacy Storage V1 attachments are not supported.',
+      );
+    }
+    _validateId(mediaId, 'mediaAssetId');
+    return mediaId;
+  }
+
+  static List<String> _normalizeMediaAssetIds(List<String> values) {
+    final uniqueIds = <String>{};
+    for (final value in values) {
+      final normalized = value.trim();
+      _validateId(normalized, 'mediaAssetIds');
+      uniqueIds.add(normalized);
+    }
+    return uniqueIds.toList(growable: false);
+  }
+
+  static String? _normalizePostText(String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    final normalized = value.trim();
+    if (normalized.length > maximumPostTextLength) {
+      throw ArgumentError.value(
+        value,
+        'text',
+        'Post text cannot exceed $maximumPostTextLength characters.',
+      );
+    }
+    return normalized;
+  }
+
+  static void _validatePostVisibility(String value) {
+    if (!SocialPostVisibility.values.contains(value)) {
+      throw ArgumentError.value(value, 'visibility', 'Unsupported post visibility.');
+    }
+  }
 
   // ---------------------------------------------------------------------------
   // Post reactions, comments, shares and reposts
@@ -145,7 +315,7 @@ class MebablSocialService {
       '$_path/posts/$postId/comments',
       data: {
         'text': normalizedText,
-        if (normalizedParentId != null) 'parentCommentId': normalizedParentId,
+        'parentCommentId': ?normalizedParentId,
       },
       authMode: MebablAuthMode.user,
     );
@@ -543,10 +713,10 @@ class MebablSocialService {
       '$_path/me/privacy',
       data: {
         'isPrivateAccount': isPrivateAccount,
-        if (allowCommentsFrom != null) 'allowCommentsFrom': allowCommentsFrom,
-        if (allowMentionsFrom != null) 'allowMentionsFrom': allowMentionsFrom,
-        if (showFollowersList != null) 'showFollowersList': showFollowersList,
-        if (showFollowingList != null) 'showFollowingList': showFollowingList,
+        'allowCommentsFrom': ?allowCommentsFrom,
+        'allowMentionsFrom': ?allowMentionsFrom,
+        'showFollowersList': ?showFollowersList,
+        'showFollowingList': ?showFollowingList,
       },
       authMode: MebablAuthMode.user,
     );

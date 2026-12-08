@@ -6,9 +6,10 @@ public Application JWT, authenticated User JWT, token storage and HTTP transport
 
 ## Requirements
 
-- Dart SDK `>=3.8.0 <4.0.0`
+- Dart SDK `>=3.8.1 <4.0.0`
 - Flutter
-- `mebabl_core: ^1.2.0`
+- `mebabl_core: ^1.4.0`
+- `mebabl_storage: ^2.0.1`
 - Register the signed-in `mebabl_auth` provider with `MebablCore` before using
   methods that require an Application User JWT.
 
@@ -16,8 +17,9 @@ public Application JWT, authenticated User JWT, token storage and HTTP transport
 
 ```yaml
 dependencies:
-  mebabl_core: ^1.2.0
-  mebabl_social: ^1.3.0
+  mebabl_core: ^1.4.0
+  mebabl_storage: ^2.0.1
+  mebabl_social: ^2.0.0
 ```
 
 For a local workspace, use a path dependency:
@@ -38,38 +40,46 @@ final auth = MebablAuthService(core: core);
 core.addAuthProvider(auth);
 
 // Default: use the User JWT for reads and writes.
-final social = MebablSocialService(core: core);
+final storage = MebablStorageService(core: core);
+final social = MebablSocialService(core: core, mediaService: storage);
 
 // Optional: use the limited public Application JWT for endpoints whose
 // backend policy is ApplicationPublicOrUser. Mutations and private endpoints
 // continue to use the User JWT regardless of this setting.
 final publicSocial = MebablSocialService(
   core: core,
+  mediaService: storage,
   usePublicApplicationTokenForPublicReads: true,
 );
 ```
 
 The public-read option applies only to endpoints whose controller policy is
-`ApplicationPublicOrUser`: post/comment reactions, comments, comment reactions,
-post statistics, poll retrieval and hashtag discovery. These read endpoints
+`ApplicationPublicOrUser`: post reads, post/comment reactions, comments, comment
+reactions, post statistics, poll retrieval and hashtag discovery. These read endpoints
 still enforce post visibility, account privacy, block checks, application scope
-and rate limits on the backend. The option does not make the feed, followers,
-bookmarks, own privacy settings or mention inbox public.
+and rate limits on the backend. The option does not make the feed, followers, bookmarks, own privacy settings
+or mention inbox public.
 
 Every write operation uses `MebablAuthMode.user`. A public Application JWT
-cannot create comments, reactions, shares, reposts, follows, bookmarks, polls,
-votes, privacy changes or mention-read updates. The Core package documents
+cannot create, update or delete posts, comments, reactions, shares, reposts,
+follows, bookmarks, polls, votes, privacy changes or mention-read updates. The
+Core package documents
 `MebablAuthMode.application` as the public Application-token policy and
 `MebablAuthMode.user` as the Application User JWT policy.
 
 ## API coverage
 
-Base path: `/api/sdk/social`.
+Social base path: `/api/sdk/social`. Content base path: `/api/sdk/content/posts`. Media operations use `mebabl_storage` (`/api/sdk/media`).
 
 ### Posts, reactions, comments and feed
 
 | SDK method | HTTP method and route | Authentication |
 |---|---|---|
+| `createPost` | `POST /api/sdk/content/posts` | User |
+| `getPost` | `GET /api/sdk/content/posts/{postId}` | Public Application or User |
+| `getPosts` | `GET /api/sdk/content/posts` | Public Application or User |
+| `updatePost` | `PUT /api/sdk/content/posts/{postId}` | User |
+| `deletePost` | `DELETE /api/sdk/content/posts/{postId}` | User |
 | `getFeed` | `GET /feed` | User |
 | `react` | `POST /posts/{postId}/reactions` | User |
 | `removeReaction` | `DELETE /posts/{postId}/reactions` | User |
@@ -84,21 +94,30 @@ Base path: `/api/sdk/social`.
 | `removeRepost` | `DELETE /posts/{postId}/reposts` | User |
 
 ```dart
-final reaction = await social.react(postId, type: SocialReactionType.love);
-final comments = await social.getComments(postId, page: 1, pageSize: 30);
+final mediaAsset = await storage.uploadFile(
+  filePath: pickedImage.path,
+  visibility: MebablMediaVisibility.private,
+);
+final post = await social.createPost(
+  text: 'A post with media',
+  mediaAssetIds: [mediaAsset.id],
+  visibility: SocialPostVisibility.public,
+);
+final reaction = await social.react(post.id, type: SocialReactionType.love);
+final comments = await social.getComments(post.id, page: 1, pageSize: 30);
 final reply = await social.replyToComment(
-  postId,
+  post.id,
   parentCommentId: comments.first.id,
   text: 'A reply',
 );
 final feed = await social.getFeed(page: 1, pageSize: 20);
-final stats = await social.getPostStats([postId]);
+final stats = await social.getPostStats([post.id]);
 ```
 
-`getFeed`, `getMyBookmarks` and `getHashtagPosts` return `SocialPost`. This is
-a Social API projection with `visibility` and `SocialPostAttachment`; it is
-separate from `mebabl_content.Post`. The API returns flat paginated comments;
-use `SocialCommentTree.fromComments` to project loaded pages into a local tree.
+`getFeed`, `getPost`, `getPosts`, `getMyBookmarks` and `getHashtagPosts` return
+`SocialPost`, including its Project Media attachment references. The API returns
+flat paginated comments; use `SocialCommentTree.fromComments` to project loaded
+pages into a local tree.
 `Comment` also exposes `reactionCount` and `myReaction` when the backend includes
 them.
 
@@ -275,16 +294,63 @@ reaction strings, audience values, hashtag length and poll input before sending
 requests. These checks are for early client feedback and are not a security
 boundary; server-side authorization and validation remain authoritative.
 
-## Features not exposed as Social routes
+## Posts and Project Media
 
-This service intentionally follows the inspected `SdkSocialController` and
-its DTOs/handlers. It does not invent endpoints for social block/unblock,
-post creation/media upload, mention suggestions, notification transport, chat
-delivery, story publishing or a SignalR Social stream. Those belong to their
-own SDK/API modules or require dedicated backend routes. User discovery is
-exposed by `searchUsers`; profile reads/edits are exposed by the separate
-Profiles API and are currently consumed through the app authentication/profile
-controller rather than this Social service.
+Post creation, reading, updating and deletion use the existing Content API. New
+post media is uploaded through the unified Project Media SDK and attached by
+`mediaAssetIds`; Social SDK 2.x does not upload to Storage V1 or persist physical
+file paths or media URLs.
+
+```dart
+final storage = MebablStorageService(core: core);
+final social = MebablSocialService(core: core, mediaService: storage);
+
+final media = await storage.uploadFile(
+  filePath: pickedImage.path,
+  visibility: MebablMediaVisibility.private,
+);
+
+// Wait until media.status == MebablMediaProcessingStatus.ready before publishing.
+final post = await social.createPost(
+  text: 'A post with a photo',
+  mediaAssetIds: [media.id],
+  visibility: SocialPostVisibility.public,
+);
+
+final delivery = await social.createAttachmentDeliveryLink(
+  post.attachments.first,
+  variantKind: MebablMediaVariantKind.thumbnail,
+);
+final imageUrl = delivery.url;
+
+await social.deletePost(post.id);
+// Delete only after all active resource references have been removed.
+await storage.deleteMedia(mediaId: media.id);
+
+social.dispose(); // Does not dispose the injected shared Storage service.
+publicSocial.dispose();
+storage.dispose();
+```
+
+`createPost` accepts only Project Media IDs. The backend verifies Project and
+Account ownership, moderation state and processing readiness; client-side checks
+are not an authorization boundary. Delivery links are short-lived capabilities
+and must not be persisted or logged. The backend currently fixes the attachment
+set at post creation; it does not expose an individual attachment detach or
+replacement endpoint. Deleting a post makes its attachments inactive, but does
+not delete the underlying reusable MediaAssets.
+
+`SocialPostAttachment.mediaAssetId` is nullable only while older server records
+remain readable during migration. The SDK does not expose `StorageFileId`,
+legacy storage paths, or direct attachment URLs. A legacy attachment cannot be
+resolved through the Project Media delivery helper.
+
+## Features outside these APIs
+
+Mention suggestions, notification transport, chat delivery, story publishing,
+profile editing and a SignalR Social stream belong to their own API/SDK modules.
+Social discovery exposes user search; profile reads and edits remain in the
+Profiles API.
 
 ## Error handling
 

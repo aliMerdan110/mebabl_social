@@ -13,16 +13,13 @@ void main() {
         'attachments': [
           {
             'id': '30000000-0000-0000-0000-000000000001',
-            'storageFileId': null,
-            'type': 'image',
+            'type': 'Image',
             'order': 0,
             'name': 'photo.jpg',
-            'path': '',
             'contentType': 'image/jpeg',
             'size': 1200,
             'isPublic': false,
             'createdAt': '2026-11-24T10:00:00Z',
-            'url': '/api/sdk/media/30000000-0000-0000-0000-000000000002/content',
             'mediaAssetId': '30000000-0000-0000-0000-000000000002',
           }
         ],
@@ -30,8 +27,35 @@ void main() {
 
       expect(post.visibility, 'Followers');
       expect(post.attachments.single.name, 'photo.jpg');
-      expect(post.attachments.single.storageFileId, isNull);
+      expect(post.attachments.single.isProjectMedia, isTrue);
+      expect(post.attachments.single.mediaAssetId, '30000000-0000-0000-0000-000000000002');
       expect(post.toJson()['attachments'], hasLength(1));
+      expect(post.toJson()['attachments'][0].containsKey('storageFileId'), isFalse);
+      expect(post.toJson()['attachments'][0].containsKey('url'), isFalse);
+    });
+  });
+
+
+  group('SocialPostAttachment', () {
+    test('tolerates legacy response fields without exposing Storage V1 APIs', () {
+      final attachment = SocialPostAttachment.fromJson({
+        'id': '30000000-0000-0000-0000-000000000003',
+        'storageFileId': '40000000-0000-0000-0000-000000000001',
+        'type': 'File',
+        'order': 0,
+        'name': 'old.pdf',
+        'path': '',
+        'contentType': 'application/pdf',
+        'size': 64,
+        'isPublic': false,
+        'createdAt': '2026-11-24T10:00:00Z',
+        'url': '/api/sdk/storage/40000000-0000-0000-0000-000000000001/content',
+        'mediaAssetId': null,
+      });
+
+      expect(attachment.isProjectMedia, isFalse);
+      expect(attachment.toJson().containsKey('storageFileId'), isFalse);
+      expect(attachment.toJson().containsKey('path'), isFalse);
     });
   });
 
