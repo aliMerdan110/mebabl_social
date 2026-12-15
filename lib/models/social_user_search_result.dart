@@ -51,13 +51,13 @@ class SocialUserSearchResult {
       (displayName?.trim().isNotEmpty == true) ? displayName!.trim() : username;
 
   Map<String, dynamic> toJson() => {
-        'userId': userId,
-        'username': username,
-        'displayName': displayName,
-        'avatarUrl': avatarUrl,
-        'bio': bio,
-        'isPrivateAccount': isPrivateAccount,
-        'isFollowing': isFollowing,
-        'hasPendingFollowRequest': hasPendingFollowRequest,
-      };
+    'userId': userId,
+    'username': username,
+    'displayName': displayName,
+    'avatarUrl': avatarUrl,
+    'bio': bio,
+    'isPrivateAccount': isPrivateAccount,
+    'isFollowing': isFollowing,
+    'hasPendingFollowRequest': hasPendingFollowRequest,
+  };
 }

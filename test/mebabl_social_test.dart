@@ -7,7 +7,7 @@ void main() {
       final reaction = Reaction.fromJson({
         'id': 'reaction-1',
         'postId': 'post-1',
-        'userId': 'user-1',
+        'accountId': 'account-1',
         'type': 'Like',
         'createdAt': '2026-09-18T10:00:00Z',
       });
@@ -15,7 +15,8 @@ void main() {
       expect(reaction.id, 'reaction-1');
       expect(reaction.postId, 'post-1');
       expect(reaction.type, SocialReactionType.like);
-      expect(reaction.toJson()['userId'], 'user-1');
+      expect(reaction.accountId, 'account-1');
+      expect(reaction.toJson()['accountId'], 'account-1');
     });
   });
 
@@ -37,6 +38,9 @@ void main() {
       expect(comment.parentCommentId, isNull);
       expect(comment.updatedAt, isNull);
       expect(comment.isDeleted, isFalse);
+      expect(comment.ownerAccountId, 'user-1');
+      expect(comment.toJson().containsKey('ownerAccountId'), isTrue);
+      expect(comment.toJson().containsKey('ownerId'), isFalse);
     });
 
     test('preserves parentCommentId and deleted state from the API', () {
@@ -97,7 +101,7 @@ void main() {
       return Comment(
         id: id,
         postId: 'post-1',
-        ownerId: 'user-1',
+        ownerAccountId: 'account-1',
         parentCommentId: parentId,
         text: deleted ? '' : id,
         createdAt: DateTime.utc(2026, 9, 18, 10, minute),
@@ -117,10 +121,7 @@ void main() {
       expect(tree, hasLength(1));
       expect(tree.single.comment.id, 'root');
       expect(tree.single.replies.single.comment.id, 'reply');
-      expect(
-        tree.single.replies.single.replies.single.comment.id,
-        'nested',
-      );
+      expect(tree.single.replies.single.replies.single.comment.id, 'nested');
     });
 
     test('keeps replies whose parent is not in the loaded page', () {

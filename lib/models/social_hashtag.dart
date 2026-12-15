@@ -17,22 +17,22 @@ class SocialHashtag {
   });
 
   factory SocialHashtag.fromJson(Map<String, dynamic> json) => SocialHashtag(
-        name: _requiredString(json, 'name'),
-        normalizedName: _requiredString(json, 'normalizedName'),
-        postCount: _integer(json, 'postCount'),
-        commentCount: _integer(json, 'commentCount'),
-        usageCount: _integer(json, 'usageCount'),
-        lastUsedAtUtc: _optionalDateTime(json, 'lastUsedAtUtc'),
-      );
+    name: _requiredString(json, 'name'),
+    normalizedName: _requiredString(json, 'normalizedName'),
+    postCount: _integer(json, 'postCount'),
+    commentCount: _integer(json, 'commentCount'),
+    usageCount: _integer(json, 'usageCount'),
+    lastUsedAtUtc: _optionalDateTime(json, 'lastUsedAtUtc'),
+  );
 
   Map<String, dynamic> toJson() => {
-        'name': name,
-        'normalizedName': normalizedName,
-        'postCount': postCount,
-        'commentCount': commentCount,
-        'usageCount': usageCount,
-        'lastUsedAtUtc': lastUsedAtUtc?.toIso8601String(),
-      };
+    'name': name,
+    'normalizedName': normalizedName,
+    'postCount': postCount,
+    'commentCount': commentCount,
+    'usageCount': usageCount,
+    'lastUsedAtUtc': lastUsedAtUtc?.toIso8601String(),
+  };
 }
 
 String _requiredString(Map<String, dynamic> json, String key) {

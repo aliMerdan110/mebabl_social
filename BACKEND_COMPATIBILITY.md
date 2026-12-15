@@ -1,44 +1,44 @@
-# Social SDK 2.0.2 — Backend compatibility
+# Social SDK 3.0.0 — Backend compatibility
 
-This SDK version is aligned with the supplied Babilo Platform backend snapshot.
+This release targets the current Babilo Project Account identity model after
+Phase 57.8 (`ProjectAccountSocialContentOwnership`) was applied, and the
+cursor-paginated Social feed contract.
 
-## API contracts
+## Identity and ownership
 
-- Content: `/api/sdk/content/posts`
-  - `POST` creates posts with `mediaAssetIds` only.
-  - `GET` reads a post or a page of posts.
-  - `PUT` updates text and visibility; attachment lists are immutable through the current API.
-  - `DELETE` soft-deletes the post.
-- Social: `/api/sdk/social`
-  - reactions, comments, comment reactions, shares, reposts, statistics, feed,
-    bookmarks, user discovery, follow graph, follow requests, muting, privacy,
-    mentions, hashtags, and polls use the controller routes listed in `README.md`.
-- Project Media: `/api/sdk/media`
-  - upload and delivery are delegated to `mebabl_storage` 2.0.2.
-  - attachments are submitted and resolved by `MediaAssetId`, never by a path,
-    bucket key, legacy file ID, or persisted URL.
+- Posts and comments are owned by `ProjectId + OwnerAccountId`.
+- Post reactions and comment reactions identify the actor by `AccountId`.
+- Project social graph relationships use Account identifiers, including
+  follower/followed and muter/muted Account relationships.
+- SDK response models expose canonical Account properties. During the backend
+  rollout, model parsers also accept the former `ownerId` / `userId` property
+  names where a canonical Account property is defined; serialization emits only
+  canonical names.
+- The user-discovery projection is kept separate because its current response
+  contract still uses `userId` for the selected Chat recipient. No unverified
+  property rename is assumed for that endpoint.
+
+## Content and media
+
+- Content: `/api/sdk/content/posts`; create requests submit `mediaAssetIds` only.
+- Social: `/api/sdk/social`; interaction routes are described in `README.md`.
+- Feed: `GET /api/sdk/social/feed?cursor={cursor}&pageSize=20` returns
+  `{ items, nextCursor, hasMore }`. The cursor is opaque and must be passed back
+  unchanged. Feed reads require the Application User JWT.
+- Project Media: `/api/sdk/media`; upload and delivery are delegated to
+  `mebabl_storage ^2.2.0` and referenced by `MediaAssetId`, never by paths,
+  object keys, legacy file IDs, or persisted content URLs.
 
 ## Authentication
 
-- Mutations and user-owned reads use the Application User JWT.
-- Only controller actions marked `ApplicationPublicOrUser` use the optional
-  public Application token for reads.
-- Media delivery links are obtained through the Storage SDK. The URL returned by
-  the delivery-link API is a short-lived bearer capability and must not be saved.
-  Pass `authenticated: true` when resolving media from user-only reads such as
-  the authenticated feed, even if public-read mode is enabled for other calls.
+Mutations and user-owned reads use the Application User JWT. Only controller
+actions explicitly marked `ApplicationPublicOrUser` may use the optional public
+Application token for reads. Media delivery links are short-lived bearer
+capabilities and must not be persisted or logged.
 
-## Historical records
+## Historical records and backend limits
 
-The backend snapshot still projects historical post attachment rows whose
-`MediaAssetId` is null. The model can read their metadata, but the Social SDK
-exposes no fallback route and cannot deliver them. Those records must be migrated
-or removed by the backend cleanup phase; this package does not call the old
-storage API.
-
-## Backend limitation
-
-The current Content API does not support per-attachment detach, reorder, or
-replacement. `updatePost` changes text and visibility only. `deletePost` marks
-the post deleted; deleting a shared MediaAsset remains a separate Storage SDK
-operation guarded by backend resource-reference checks.
+Historical attachments with a null `MediaAssetId` are metadata-only; there is no
+legacy storage fallback. The current Content API does not expose per-attachment
+detach, replacement, or reordering. Post deletion is soft deletion; a reusable
+MediaAsset is deleted separately through Project Media after reference checks.

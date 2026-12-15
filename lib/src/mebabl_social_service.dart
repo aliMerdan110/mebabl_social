@@ -13,6 +13,7 @@ import 'package:mebabl_social/models/repost.dart';
 import 'package:mebabl_social/models/share.dart';
 import 'package:mebabl_social/models/social_connection_user.dart';
 import 'package:mebabl_social/models/social_graph_stats.dart';
+import 'package:mebabl_social/models/social_feed_page.dart';
 import 'package:mebabl_social/models/social_hashtag.dart';
 import 'package:mebabl_social/models/social_mention.dart';
 import 'package:mebabl_social/models/social_poll.dart';
@@ -71,8 +72,8 @@ class MebablSocialService {
     this.contentBasePath = defaultContentBasePath,
     this.usePublicApplicationTokenForPublicReads = false,
     MebablStorageService? mediaService,
-  })  : _mediaService = mediaService ?? MebablStorageService(core: core),
-        _ownsMediaService = mediaService == null {
+  }) : _mediaService = mediaService ?? MebablStorageService(core: core),
+       _ownsMediaService = mediaService == null {
     _validateBasePath(basePath, 'basePath');
     _validateBasePath(contentBasePath, 'contentBasePath');
   }
@@ -99,14 +100,13 @@ class MebablSocialService {
     }
   }
 
-  static String _normalizeBasePath(String value) => value.endsWith('/')
-      ? value.substring(0, value.length - 1)
-      : value;
+  static String _normalizeBasePath(String value) =>
+      value.endsWith('/') ? value.substring(0, value.length - 1) : value;
 
   MebablAuthMode get _publicReadAuthMode =>
       usePublicApplicationTokenForPublicReads
-          ? MebablAuthMode.application
-          : MebablAuthMode.user;
+      ? MebablAuthMode.application
+      : MebablAuthMode.user;
 
   // ---------------------------------------------------------------------------
   // Posts and Project Media attachments
@@ -126,7 +126,9 @@ class MebablSocialService {
     final normalizedMediaIds = _normalizeMediaAssetIds(mediaAssetIds);
     _validatePostVisibility(visibility);
     if (normalizedText == null && normalizedMediaIds.isEmpty) {
-      throw ArgumentError('A post must contain text or at least one media attachment.');
+      throw ArgumentError(
+        'A post must contain text or at least one media attachment.',
+      );
     }
 
     final response = await core.http.post(
@@ -159,9 +161,10 @@ class MebablSocialService {
       queryParameters: {'page': page, 'pageSize': pageSize},
       authMode: _publicReadAuthMode,
     );
-    return _asJsonObjectList(response.data, 'posts')
-        .map(SocialPost.fromJson)
-        .toList(growable: false);
+    return _asJsonObjectList(
+      response.data,
+      'posts',
+    ).map(SocialPost.fromJson).toList(growable: false);
   }
 
   /// Updates post text and/or visibility. Attachments are fixed at creation by
@@ -177,10 +180,7 @@ class MebablSocialService {
 
     final response = await core.http.put(
       '$_contentPath/$postId',
-      data: {
-        'text': normalizedText,
-        'visibility': ?visibility,
-      },
+      data: {'text': normalizedText, 'visibility': ?visibility},
       authMode: MebablAuthMode.user,
     );
     return SocialPost.fromJson(_asJsonObject(response.data, 'post'));
@@ -203,15 +203,25 @@ class MebablSocialService {
   Future<MebablMediaDeliveryLink> createAttachmentDeliveryLink(
     SocialPostAttachment attachment, {
     MebablMediaVariantKind? variantKind,
+    MebablAuthMode? authMode,
+    @Deprecated('Use authMode: MebablAuthMode.application for public delivery.')
     bool? authenticated,
   }) {
     final mediaId = _requireAttachmentMediaId(attachment);
+    final effectiveAuthMode =
+        authMode ??
+        (authenticated == null
+            ? (usePublicApplicationTokenForPublicReads
+                  ? MebablAuthMode.application
+                  : MebablAuthMode.user)
+            : authenticated
+            ? MebablAuthMode.user
+            : MebablAuthMode.application);
+
     return _mediaService.createDeliveryLink(
       mediaId: mediaId,
       variantKind: variantKind,
-      // By default, mirror the configured public-read mode. Pass true for
-      // attachments obtained through user-only reads such as the home feed.
-      authenticated: authenticated ?? !usePublicApplicationTokenForPublicReads,
+      authMode: effectiveAuthMode,
     );
   }
 
@@ -251,7 +261,11 @@ class MebablSocialService {
 
   static void _validatePostVisibility(String value) {
     if (!SocialPostVisibility.values.contains(value)) {
-      throw ArgumentError.value(value, 'visibility', 'Unsupported post visibility.');
+      throw ArgumentError.value(
+        value,
+        'visibility',
+        'Unsupported post visibility.',
+      );
     }
   }
 
@@ -296,9 +310,10 @@ class MebablSocialService {
       queryParameters: {'page': page, 'pageSize': pageSize},
       authMode: _publicReadAuthMode,
     );
-    return _asJsonObjectList(response.data, 'reactions')
-        .map(Reaction.fromJson)
-        .toList(growable: false);
+    return _asJsonObjectList(
+      response.data,
+      'reactions',
+    ).map(Reaction.fromJson).toList(growable: false);
   }
 
   /// Creates a top-level comment or reply to [parentCommentId].
@@ -316,10 +331,7 @@ class MebablSocialService {
 
     final response = await core.http.post(
       '$_path/posts/$postId/comments',
-      data: {
-        'text': normalizedText,
-        'parentCommentId': ?normalizedParentId,
-      },
+      data: {'text': normalizedText, 'parentCommentId': ?normalizedParentId},
       authMode: MebablAuthMode.user,
     );
     return Comment.fromJson(_asJsonObject(response.data, 'comment'));
@@ -330,11 +342,7 @@ class MebablSocialService {
     String postId, {
     required String parentCommentId,
     required String text,
-  }) => createComment(
-        postId,
-        text: text,
-        parentCommentId: parentCommentId,
-      );
+  }) => createComment(postId, text: text, parentCommentId: parentCommentId);
 
   /// Lists comments. This endpoint accepts either a User JWT or public token.
   Future<List<Comment>> getComments(
@@ -349,9 +357,10 @@ class MebablSocialService {
       queryParameters: {'page': page, 'pageSize': pageSize},
       authMode: _publicReadAuthMode,
     );
-    return _asJsonObjectList(response.data, 'comments')
-        .map(Comment.fromJson)
-        .toList(growable: false);
+    return _asJsonObjectList(
+      response.data,
+      'comments',
+    ).map(Comment.fromJson).toList(growable: false);
   }
 
   /// Updates a comment owned by the authenticated user or authorized moderator.
@@ -426,23 +435,38 @@ class MebablSocialService {
       queryParameters: {'postIds': normalizedIds.join(',')},
       authMode: MebablAuthMode.user,
     );
-    return _asJsonObjectList(response.data, 'post statistics')
-        .map(PostSocialStats.fromJson)
-        .toList(growable: false);
+    return _asJsonObjectList(
+      response.data,
+      'post statistics',
+    ).map(PostSocialStats.fromJson).toList(growable: false);
   }
 
-  /// Gets the authenticated user's chronological feed. This route requires
-  /// ApplicationUser even when public reads are configured.
-  Future<List<SocialPost>> getFeed({int page = 1, int pageSize = 20}) async {
-    _validatePagination(page: page, pageSize: pageSize);
+  /// Gets the authenticated user's chronological feed using the backend's
+  /// opaque cursor contract. This route requires the Application User JWT.
+  /// Pass the previous page's [SocialFeedPage.nextCursor] as [cursor].
+  Future<SocialFeedPage> getFeed({String? cursor, int pageSize = 20}) async {
+    if (pageSize < 1 || pageSize > maximumPageSize) {
+      throw ArgumentError.value(
+        pageSize,
+        'pageSize',
+        'pageSize must be between 1 and $maximumPageSize.',
+      );
+    }
+    final normalizedCursor = cursor?.trim();
+    if (normalizedCursor != null && normalizedCursor.isEmpty) {
+      throw ArgumentError.value(cursor, 'cursor', 'Cursor must not be empty.');
+    }
     final response = await core.http.get(
       '$_path/feed',
-      queryParameters: {'page': page, 'pageSize': pageSize},
+      queryParameters: {
+        ...?(normalizedCursor == null ? null : {'cursor': normalizedCursor}),
+        'pageSize': pageSize,
+      },
       authMode: MebablAuthMode.user,
     );
-    return _asJsonObjectList(response.data, 'social feed')
-        .map(SocialPost.fromJson)
-        .toList(growable: false);
+    return SocialFeedPage.fromJson(
+      _asJsonObject(response.data, 'social feed page'),
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -456,7 +480,11 @@ class MebablSocialService {
     _validateId(commentId, 'commentId');
     final normalizedType = _validateReactionType(type);
     if (!SocialCommentReactionType.values.contains(normalizedType)) {
-      throw ArgumentError.value(type, 'type', 'Unsupported comment reaction type.');
+      throw ArgumentError.value(
+        type,
+        'type',
+        'Unsupported comment reaction type.',
+      );
     }
     final response = await core.http.post(
       '$_path/comments/$commentId/reactions',
@@ -489,9 +517,10 @@ class MebablSocialService {
       queryParameters: {'page': page, 'pageSize': pageSize},
       authMode: _publicReadAuthMode,
     );
-    return _asJsonObjectList(response.data, 'comment reactions')
-        .map(CommentReaction.fromJson)
-        .toList(growable: false);
+    return _asJsonObjectList(
+      response.data,
+      'comment reactions',
+    ).map(CommentReaction.fromJson).toList(growable: false);
   }
 
   // ---------------------------------------------------------------------------
@@ -506,7 +535,8 @@ class MebablSocialService {
     int pageSize = 20,
   }) async {
     final normalizedQuery = query.trim();
-    if (normalizedQuery.length < 2 || normalizedQuery.length > 80 ||
+    if (normalizedQuery.length < 2 ||
+        normalizedQuery.length > 80 ||
         normalizedQuery.runes.any(_isControlRune)) {
       throw ArgumentError.value(
         query,
@@ -515,7 +545,9 @@ class MebablSocialService {
       );
     }
     if (page < 1 || pageSize < 1 || pageSize > 50) {
-      throw ArgumentError('Page must be positive and pageSize must be between 1 and 50.');
+      throw ArgumentError(
+        'Page must be positive and pageSize must be between 1 and 50.',
+      );
     }
     final response = await core.http.get(
       '$_path/users/search',
@@ -526,66 +558,69 @@ class MebablSocialService {
       },
       authMode: MebablAuthMode.user,
     );
-    return _asJsonObjectList(response.data, 'user search results')
-        .map(SocialUserSearchResult.fromJson)
-        .toList(growable: false);
+    return _asJsonObjectList(
+      response.data,
+      'user search results',
+    ).map(SocialUserSearchResult.fromJson).toList(growable: false);
   }
 
-  Future<FollowResult> followUser(String targetUserId) async {
-    _validateId(targetUserId, 'targetUserId');
+  Future<FollowResult> followUser(String targetAccountId) async {
+    _validateId(targetAccountId, 'targetAccountId');
     final response = await core.http.post(
-      '$_path/users/$targetUserId/follow',
+      '$_path/users/$targetAccountId/follow',
       authMode: MebablAuthMode.user,
     );
     return FollowResult.fromJson(_asJsonObject(response.data, 'follow result'));
   }
 
-  Future<void> unfollowUser(String targetUserId) async {
-    _validateId(targetUserId, 'targetUserId');
+  Future<void> unfollowUser(String targetAccountId) async {
+    _validateId(targetAccountId, 'targetAccountId');
     await core.http.delete(
-      '$_path/users/$targetUserId/follow',
+      '$_path/users/$targetAccountId/follow',
       authMode: MebablAuthMode.user,
     );
   }
 
   Future<List<SocialConnectionUser>> getFollowers(
-    String userId, {
+    String accountId, {
     int page = 1,
     int pageSize = 20,
   }) async {
-    _validateId(userId, 'userId');
+    _validateId(accountId, 'accountId');
     _validatePagination(page: page, pageSize: pageSize);
     final response = await core.http.get(
-      '$_path/users/$userId/followers',
+      '$_path/users/$accountId/followers',
       queryParameters: {'page': page, 'pageSize': pageSize},
       authMode: MebablAuthMode.user,
     );
-    return _asJsonObjectList(response.data, 'followers')
-        .map(SocialConnectionUser.fromJson)
-        .toList(growable: false);
+    return _asJsonObjectList(
+      response.data,
+      'followers',
+    ).map(SocialConnectionUser.fromJson).toList(growable: false);
   }
 
   Future<List<SocialConnectionUser>> getFollowing(
-    String userId, {
+    String accountId, {
     int page = 1,
     int pageSize = 20,
   }) async {
-    _validateId(userId, 'userId');
+    _validateId(accountId, 'accountId');
     _validatePagination(page: page, pageSize: pageSize);
     final response = await core.http.get(
-      '$_path/users/$userId/following',
+      '$_path/users/$accountId/following',
       queryParameters: {'page': page, 'pageSize': pageSize},
       authMode: MebablAuthMode.user,
     );
-    return _asJsonObjectList(response.data, 'following')
-        .map(SocialConnectionUser.fromJson)
-        .toList(growable: false);
+    return _asJsonObjectList(
+      response.data,
+      'following',
+    ).map(SocialConnectionUser.fromJson).toList(growable: false);
   }
 
-  Future<SocialGraphStats> getSocialGraphStats(String userId) async {
-    _validateId(userId, 'userId');
+  Future<SocialGraphStats> getSocialGraphStats(String accountId) async {
+    _validateId(accountId, 'accountId');
     final response = await core.http.get(
-      '$_path/users/$userId/social-stats',
+      '$_path/users/$accountId/social-stats',
       authMode: MebablAuthMode.user,
     );
     return SocialGraphStats.fromJson(
@@ -603,9 +638,10 @@ class MebablSocialService {
       queryParameters: {'page': page, 'pageSize': pageSize},
       authMode: MebablAuthMode.user,
     );
-    return _asJsonObjectList(response.data, 'follow requests')
-        .map(FollowRequest.fromJson)
-        .toList(growable: false);
+    return _asJsonObjectList(
+      response.data,
+      'follow requests',
+    ).map(FollowRequest.fromJson).toList(growable: false);
   }
 
   Future<void> acceptFollowRequest(String followId) async {
@@ -624,18 +660,18 @@ class MebablSocialService {
     );
   }
 
-  Future<void> muteUser(String targetUserId) async {
-    _validateId(targetUserId, 'targetUserId');
+  Future<void> muteUser(String targetAccountId) async {
+    _validateId(targetAccountId, 'targetAccountId');
     await core.http.post(
-      '$_path/users/$targetUserId/mute',
+      '$_path/users/$targetAccountId/mute',
       authMode: MebablAuthMode.user,
     );
   }
 
-  Future<void> unmuteUser(String targetUserId) async {
-    _validateId(targetUserId, 'targetUserId');
+  Future<void> unmuteUser(String targetAccountId) async {
+    _validateId(targetAccountId, 'targetAccountId');
     await core.http.delete(
-      '$_path/users/$targetUserId/mute',
+      '$_path/users/$targetAccountId/mute',
       authMode: MebablAuthMode.user,
     );
   }
@@ -650,9 +686,10 @@ class MebablSocialService {
       queryParameters: {'page': page, 'pageSize': pageSize},
       authMode: MebablAuthMode.user,
     );
-    return _asJsonObjectList(response.data, 'muted users')
-        .map(MutedUser.fromJson)
-        .toList(growable: false);
+    return _asJsonObjectList(
+      response.data,
+      'muted users',
+    ).map(MutedUser.fromJson).toList(growable: false);
   }
 
   // ---------------------------------------------------------------------------
@@ -688,9 +725,10 @@ class MebablSocialService {
       queryParameters: {'page': page, 'pageSize': pageSize},
       authMode: MebablAuthMode.user,
     );
-    return _asJsonObjectList(response.data, 'bookmarked posts')
-        .map(SocialPost.fromJson)
-        .toList(growable: false);
+    return _asJsonObjectList(
+      response.data,
+      'bookmarked posts',
+    ).map(SocialPost.fromJson).toList(growable: false);
   }
 
   Future<UserPrivacy> getMyPrivacy() async {
@@ -740,9 +778,10 @@ class MebablSocialService {
       queryParameters: {'page': page, 'pageSize': pageSize},
       authMode: MebablAuthMode.user,
     );
-    return _asJsonObjectList(response.data, 'mentions')
-        .map(SocialMention.fromJson)
-        .toList(growable: false);
+    return _asJsonObjectList(
+      response.data,
+      'mentions',
+    ).map(SocialMention.fromJson).toList(growable: false);
   }
 
   Future<void> markMentionRead(String mentionId) async {
@@ -777,9 +816,10 @@ class MebablSocialService {
       queryParameters: {'q': normalized, 'page': page, 'pageSize': pageSize},
       authMode: _publicReadAuthMode,
     );
-    return _asJsonObjectList(response.data, 'hashtags')
-        .map(SocialHashtag.fromJson)
-        .toList(growable: false);
+    return _asJsonObjectList(
+      response.data,
+      'hashtags',
+    ).map(SocialHashtag.fromJson).toList(growable: false);
   }
 
   Future<List<SocialHashtag>> getTrendingHashtags({
@@ -794,9 +834,10 @@ class MebablSocialService {
       queryParameters: {'days': days, 'take': take},
       authMode: _publicReadAuthMode,
     );
-    return _asJsonObjectList(response.data, 'trending hashtags')
-        .map(SocialHashtag.fromJson)
-        .toList(growable: false);
+    return _asJsonObjectList(
+      response.data,
+      'trending hashtags',
+    ).map(SocialHashtag.fromJson).toList(growable: false);
   }
 
   Future<List<SocialPost>> getHashtagPosts(
@@ -812,9 +853,10 @@ class MebablSocialService {
       queryParameters: {'page': page, 'pageSize': pageSize},
       authMode: _publicReadAuthMode,
     );
-    return _asJsonObjectList(response.data, 'hashtag posts')
-        .map(SocialPost.fromJson)
-        .toList(growable: false);
+    return _asJsonObjectList(
+      response.data,
+      'hashtag posts',
+    ).map(SocialPost.fromJson).toList(growable: false);
   }
 
   // ---------------------------------------------------------------------------
@@ -844,21 +886,27 @@ class MebablSocialService {
       );
     }
     final normalizedOptions = options
-        .map((option) => _validatePollText(
-              option,
-              maximumPollOptionLength,
-              'options',
-            ))
+        .map(
+          (option) =>
+              _validatePollText(option, maximumPollOptionLength, 'options'),
+        )
         .toList(growable: false);
-    final uniqueOptions = normalizedOptions.map((value) => value.toLowerCase()).toSet();
+    final uniqueOptions = normalizedOptions
+        .map((value) => value.toLowerCase())
+        .toSet();
     if (uniqueOptions.length != normalizedOptions.length) {
-      throw ArgumentError.value(options, 'options', 'Poll options must be unique.');
+      throw ArgumentError.value(
+        options,
+        'options',
+        'Poll options must be unique.',
+      );
     }
 
     final closeUtc = closesAtUtc?.toUtc();
     if (closeUtc != null) {
       final now = DateTime.now().toUtc();
-      if (!closeUtc.isAfter(now) || closeUtc.isAfter(now.add(const Duration(days: 365)))) {
+      if (!closeUtc.isAfter(now) ||
+          closeUtc.isAfter(now.add(const Duration(days: 365)))) {
         throw ArgumentError.value(
           closesAtUtc,
           'closesAtUtc',
@@ -904,19 +952,27 @@ class MebablSocialService {
         'Select between 1 and $maximumPollOptions options.',
       );
     }
-    final normalizedIds = optionIds.map((id) => id.trim()).toList(growable: false);
+    final normalizedIds = optionIds
+        .map((id) => id.trim())
+        .toList(growable: false);
     for (final id in normalizedIds) {
       _validateId(id, 'optionIds');
     }
     if (normalizedIds.toSet().length != normalizedIds.length) {
-      throw ArgumentError.value(optionIds, 'optionIds', 'Option IDs must be unique.');
+      throw ArgumentError.value(
+        optionIds,
+        'optionIds',
+        'Option IDs must be unique.',
+      );
     }
     final response = await core.http.post(
       '$_path/polls/$pollId/vote',
       data: {'optionIds': normalizedIds},
       authMode: MebablAuthMode.user,
     );
-    return SocialPoll.fromJson(_asJsonObject(response.data, 'poll vote result'));
+    return SocialPoll.fromJson(
+      _asJsonObject(response.data, 'poll vote result'),
+    );
   }
 
   Future<void> closePoll(String pollId) async {
@@ -975,7 +1031,11 @@ class MebablSocialService {
     if (normalized.isEmpty ||
         normalized.length > 64 ||
         normalized.runes.any(_isControlRune)) {
-      throw ArgumentError.value(value, 'tag', 'Hashtag query must contain 1 to 64 characters.');
+      throw ArgumentError.value(
+        value,
+        'tag',
+        'Hashtag query must contain 1 to 64 characters.',
+      );
     }
     return normalized;
   }
@@ -1009,7 +1069,10 @@ class MebablSocialService {
     }
   }
 
-  static void _validateHashtagPagination({required int page, required int pageSize}) {
+  static void _validateHashtagPagination({
+    required int page,
+    required int pageSize,
+  }) {
     if (page < 1 || pageSize < 1 || pageSize > maximumHashtagPageSize) {
       throw ArgumentError(
         'Page must be positive and pageSize must be between 1 and $maximumHashtagPageSize.',
@@ -1020,7 +1083,10 @@ class MebablSocialService {
   static bool _isControlRune(int rune) =>
       rune <= 0x1f || (rune >= 0x7f && rune <= 0x9f);
 
-  static Map<String, dynamic> _asJsonObject(dynamic value, String responseName) {
+  static Map<String, dynamic> _asJsonObject(
+    dynamic value,
+    String responseName,
+  ) {
     if (value is Map<String, dynamic>) return value;
     if (value is Map) return value.cast<String, dynamic>();
     throw FormatException('Expected $responseName to be a JSON object.');

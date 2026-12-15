@@ -27,32 +27,32 @@ class SocialMention {
   });
 
   factory SocialMention.fromJson(Map<String, dynamic> json) => SocialMention(
-        id: _requiredString(json, 'id'),
-        mentioningUserId: _requiredString(json, 'mentioningUserId'),
-        username: _requiredString(json, 'username'),
-        displayName: _optionalString(json, 'displayName'),
-        avatarUrl: _optionalString(json, 'avatarUrl'),
-        postId: _optionalString(json, 'postId'),
-        commentId: _optionalString(json, 'commentId'),
-        contentExcerpt: _optionalString(json, 'contentExcerpt'),
-        isRead: _boolean(json, 'isRead'),
-        createdAtUtc: _requiredDateTime(json, 'createdAtUtc'),
-        readAtUtc: _optionalDateTime(json, 'readAtUtc'),
-      );
+    id: _requiredString(json, 'id'),
+    mentioningUserId: _requiredString(json, 'mentioningUserId'),
+    username: _requiredString(json, 'username'),
+    displayName: _optionalString(json, 'displayName'),
+    avatarUrl: _optionalString(json, 'avatarUrl'),
+    postId: _optionalString(json, 'postId'),
+    commentId: _optionalString(json, 'commentId'),
+    contentExcerpt: _optionalString(json, 'contentExcerpt'),
+    isRead: _boolean(json, 'isRead'),
+    createdAtUtc: _requiredDateTime(json, 'createdAtUtc'),
+    readAtUtc: _optionalDateTime(json, 'readAtUtc'),
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'mentioningUserId': mentioningUserId,
-        'username': username,
-        'displayName': displayName,
-        'avatarUrl': avatarUrl,
-        'postId': postId,
-        'commentId': commentId,
-        'contentExcerpt': contentExcerpt,
-        'isRead': isRead,
-        'createdAtUtc': createdAtUtc.toIso8601String(),
-        'readAtUtc': readAtUtc?.toIso8601String(),
-      };
+    'id': id,
+    'mentioningUserId': mentioningUserId,
+    'username': username,
+    'displayName': displayName,
+    'avatarUrl': avatarUrl,
+    'postId': postId,
+    'commentId': commentId,
+    'contentExcerpt': contentExcerpt,
+    'isRead': isRead,
+    'createdAtUtc': createdAtUtc.toIso8601String(),
+    'readAtUtc': readAtUtc?.toIso8601String(),
+  };
 }
 
 String _requiredString(Map<String, dynamic> json, String key) {

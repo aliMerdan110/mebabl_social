@@ -25,22 +25,22 @@ class UserPrivacy {
   });
 
   factory UserPrivacy.fromJson(Map<String, dynamic> json) => UserPrivacy(
-        isPrivateAccount: _boolean(json, 'isPrivateAccount'),
-        allowCommentsFrom: _requiredString(json, 'allowCommentsFrom'),
-        allowMentionsFrom: _requiredString(json, 'allowMentionsFrom'),
-        showFollowersList: _boolean(json, 'showFollowersList'),
-        showFollowingList: _boolean(json, 'showFollowingList'),
-        updatedAtUtc: _requiredDateTime(json, 'updatedAtUtc'),
-      );
+    isPrivateAccount: _boolean(json, 'isPrivateAccount'),
+    allowCommentsFrom: _requiredString(json, 'allowCommentsFrom'),
+    allowMentionsFrom: _requiredString(json, 'allowMentionsFrom'),
+    showFollowersList: _boolean(json, 'showFollowersList'),
+    showFollowingList: _boolean(json, 'showFollowingList'),
+    updatedAtUtc: _requiredDateTime(json, 'updatedAtUtc'),
+  );
 
   Map<String, dynamic> toJson() => {
-        'isPrivateAccount': isPrivateAccount,
-        'allowCommentsFrom': allowCommentsFrom,
-        'allowMentionsFrom': allowMentionsFrom,
-        'showFollowersList': showFollowersList,
-        'showFollowingList': showFollowingList,
-        'updatedAtUtc': updatedAtUtc.toIso8601String(),
-      };
+    'isPrivateAccount': isPrivateAccount,
+    'allowCommentsFrom': allowCommentsFrom,
+    'allowMentionsFrom': allowMentionsFrom,
+    'showFollowersList': showFollowersList,
+    'showFollowingList': showFollowingList,
+    'updatedAtUtc': updatedAtUtc.toIso8601String(),
+  };
 }
 
 String _requiredString(Map<String, dynamic> json, String key) {

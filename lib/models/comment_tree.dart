@@ -33,7 +33,9 @@ abstract final class SocialCommentTree {
 
     for (final comment in unique.values) {
       final parentId = comment.parentCommentId;
-      if (parentId == null || parentId == comment.id || !unique.containsKey(parentId)) {
+      if (parentId == null ||
+          parentId == comment.id ||
+          !unique.containsKey(parentId)) {
         roots.add(comment);
       } else {
         children.putIfAbsent(parentId, () => <Comment>[]).add(comment);

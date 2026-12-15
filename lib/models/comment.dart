@@ -6,7 +6,7 @@
 class Comment {
   final String id;
   final String postId;
-  final String ownerId;
+  final String ownerAccountId;
   final String? parentCommentId;
   final String text;
   final DateTime createdAt;
@@ -18,7 +18,7 @@ class Comment {
   const Comment({
     required this.id,
     required this.postId,
-    required this.ownerId,
+    required this.ownerAccountId,
     this.parentCommentId,
     required this.text,
     required this.createdAt,
@@ -28,11 +28,14 @@ class Comment {
     this.myReaction,
   });
 
+  @Deprecated('Use ownerAccountId; comment ownership is Account-scoped.')
+  String get ownerId => ownerAccountId;
+
   factory Comment.fromJson(Map<String, dynamic> json) {
     return Comment(
       id: _requiredString(json, 'id'),
       postId: _requiredString(json, 'postId'),
-      ownerId: _requiredString(json, 'ownerId'),
+      ownerAccountId: _requiredStringEither(json, 'ownerAccountId', 'ownerId'),
       parentCommentId: _optionalString(json, 'parentCommentId'),
       text: _requiredString(json, 'text'),
       createdAt: _requiredDateTime(json, 'createdAt'),
@@ -47,7 +50,7 @@ class Comment {
     return {
       'id': id,
       'postId': postId,
-      'ownerId': ownerId,
+      'ownerAccountId': ownerAccountId,
       'parentCommentId': parentCommentId,
       'text': text,
       'createdAt': createdAt.toIso8601String(),
@@ -97,4 +100,14 @@ int? _optionalInt(Map<String, dynamic> json, String key) {
   if (value == null) return null;
   if (value is num) return value.toInt();
   throw FormatException('Expected "$key" to be a number or null.');
+}
+
+String _requiredStringEither(
+  Map<String, dynamic> json,
+  String canonicalKey,
+  String legacyKey,
+) {
+  final value = json[canonicalKey] ?? json[legacyKey];
+  if (value is String) return value;
+  throw FormatException('Expected "$canonicalKey" to be a string.');
 }

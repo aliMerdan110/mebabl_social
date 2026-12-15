@@ -14,6 +14,7 @@ export 'models/repost.dart';
 export 'models/share.dart';
 export 'models/social_connection_user.dart';
 export 'models/social_graph_stats.dart';
+export 'models/social_feed_page.dart';
 export 'models/social_hashtag.dart';
 export 'models/social_mention.dart';
 export 'models/social_poll.dart';

@@ -10,7 +10,7 @@ abstract final class SocialPostVisibility {
 /// Post projection returned by Social feeds and Content post endpoints.
 class SocialPost {
   final String id;
-  final String ownerId;
+  final String ownerAccountId;
   final String? text;
   final DateTime createdAt;
   final String visibility;
@@ -21,7 +21,7 @@ class SocialPost {
 
   const SocialPost({
     required this.id,
-    required this.ownerId,
+    required this.ownerAccountId,
     required this.createdAt,
     required this.visibility,
     required this.attachments,
@@ -31,6 +31,9 @@ class SocialPost {
     this.authorPhotoUrl,
   });
 
+  @Deprecated('Use ownerAccountId; post ownership is Account-scoped.')
+  String get ownerId => ownerAccountId;
+
   factory SocialPost.fromJson(Map<String, dynamic> json) {
     final rawAttachments = json['attachments'] ?? json['Attachments'];
     if (rawAttachments != null && rawAttachments is! List) {
@@ -39,7 +42,7 @@ class SocialPost {
 
     return SocialPost(
       id: _requiredString(json, 'id'),
-      ownerId: _requiredString(json, 'ownerId'),
+      ownerAccountId: _requiredStringEither(json, 'ownerAccountId', 'ownerId'),
       text: _optionalString(json, 'text'),
       createdAt: _requiredDateTime(json, 'createdAt'),
       visibility: _requiredString(json, 'visibility'),
@@ -47,22 +50,24 @@ class SocialPost {
       authorDisplayName: _optionalString(json, 'authorDisplayName'),
       authorPhotoUrl: _optionalString(json, 'authorPhotoUrl'),
       attachments: (rawAttachments as List<dynamic>? ?? const [])
-          .map((item) => SocialPostAttachment.fromJson(_asMap(item, 'attachment')))
+          .map(
+            (item) => SocialPostAttachment.fromJson(_asMap(item, 'attachment')),
+          )
           .toList(growable: false),
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'ownerId': ownerId,
-        'text': text,
-        'createdAt': createdAt.toIso8601String(),
-        'visibility': visibility,
-        'authorUsername': authorUsername,
-        'authorDisplayName': authorDisplayName,
-        'authorPhotoUrl': authorPhotoUrl,
-        'attachments': attachments.map((item) => item.toJson()).toList(),
-      };
+    'id': id,
+    'ownerAccountId': ownerAccountId,
+    'text': text,
+    'createdAt': createdAt.toIso8601String(),
+    'visibility': visibility,
+    'authorUsername': authorUsername,
+    'authorDisplayName': authorDisplayName,
+    'authorPhotoUrl': authorPhotoUrl,
+    'attachments': attachments.map((item) => item.toJson()).toList(),
+  };
 }
 
 /// A post attachment is a reference to a Project-wide MediaAsset.
@@ -113,16 +118,16 @@ class SocialPostAttachment {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'type': type,
-        'order': order,
-        'name': name,
-        'contentType': contentType,
-        'size': size,
-        'isPublic': isPublic,
-        'createdAt': createdAt.toIso8601String(),
-        'mediaAssetId': mediaAssetId,
-      };
+    'id': id,
+    'type': type,
+    'order': order,
+    'name': name,
+    'contentType': contentType,
+    'size': size,
+    'isPublic': isPublic,
+    'createdAt': createdAt.toIso8601String(),
+    'mediaAssetId': mediaAssetId,
+  };
 }
 
 Map<String, dynamic> _asMap(dynamic value, String name) {
@@ -163,4 +168,14 @@ DateTime _requiredDateTime(Map<String, dynamic> json, String key) {
   final value = _value(json, key);
   if (value is String) return DateTime.parse(value);
   throw FormatException('Expected "$key" to be an ISO-8601 string.');
+}
+
+String _requiredStringEither(
+  Map<String, dynamic> json,
+  String canonicalKey,
+  String legacyKey,
+) {
+  final value = json[canonicalKey] ?? json[legacyKey];
+  if (value is String) return value;
+  throw FormatException('Expected "$canonicalKey" to be a string.');
 }

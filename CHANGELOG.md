@@ -1,5 +1,28 @@
 # Changelog
 
+## 3.0.2
+
+- Remove unnecessary string escapes in model validation messages.
+- Use a null-aware map spread for the optional feed cursor query parameter.
+
+
+## 3.0.1
+
+- Use the Storage SDK `authMode` API for media delivery links.
+- Preserve the deprecated `authenticated` argument as a backward-compatible adapter.
+- Keep delivery authorization explicit: public reads use the Public Application token; user-only reads use the User token.
+
+
+## 3.0.0
+
+- Align Core and Project Media dependencies with `mebabl_core ^1.6.1` and `mebabl_storage ^2.2.0`.
+- Require Dart 3.9.2 and Flutter 3.35.0 or newer.
+- Align post/comment ownership and social graph/reaction response models with Project Account identifiers.
+- Parse legacy identity response property names during backend rollout while serializing canonical Account property names.
+- Replace page-number feed retrieval with the backend cursor contract and typed `SocialFeedPage` envelope.
+- Remove obsolete backend compatibility patches and generated/local project artifacts.
+
+
 ## 2.0.2
 
 - Require Project Media SDK `mebabl_storage ^2.0.2`.

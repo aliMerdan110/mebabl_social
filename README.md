@@ -6,10 +6,10 @@ public Application JWT, authenticated User JWT, token storage and HTTP transport
 
 ## Requirements
 
-- Dart SDK `>=3.8.1 <4.0.0`
+- Dart SDK `>=3.9.2 <4.0.0`
 - Flutter
-- `mebabl_core: ^1.4.0`
-- `mebabl_storage: ^2.0.2`
+- `mebabl_core: ^1.6.1`
+- `mebabl_storage: ^2.2.0`
 - Register the signed-in `mebabl_auth` provider with `MebablCore` before using
   methods that require an Application User JWT.
 
@@ -17,9 +17,9 @@ public Application JWT, authenticated User JWT, token storage and HTTP transport
 
 ```yaml
 dependencies:
-  mebabl_core: ^1.4.0
-  mebabl_storage: ^2.0.2
-  mebabl_social: ^2.0.0
+  mebabl_core: ^1.6.1
+  mebabl_storage: ^2.2.0
+  mebabl_social: ^3.0.0
 ```
 
 For a local workspace, use a path dependency:
@@ -55,7 +55,8 @@ final publicSocial = MebablSocialService(
 
 The public-read option applies only to endpoints whose controller policy is
 `ApplicationPublicOrUser`: post reads, post/comment reactions, comments, comment
-reactions, post statistics, poll retrieval and hashtag discovery. These read endpoints
+reactions, poll retrieval and hashtag discovery. `getPostStats` always uses the
+User JWT because its response includes viewer-specific reaction/repost state. These read endpoints
 still enforce post visibility, account privacy, block checks, application scope
 and rate limits on the backend. The option does not make the feed, followers, bookmarks, own privacy settings
 or mention inbox public.
@@ -80,7 +81,7 @@ Social base path: `/api/sdk/social`. Content base path: `/api/sdk/content/posts`
 | `getPosts` | `GET /api/sdk/content/posts` | Public Application or User |
 | `updatePost` | `PUT /api/sdk/content/posts/{postId}` | User |
 | `deletePost` | `DELETE /api/sdk/content/posts/{postId}` | User |
-| `getFeed` | `GET /feed` | User |
+| `getFeed` | `GET /feed?cursor=&pageSize=` | User |
 | `react` | `POST /posts/{postId}/reactions` | User |
 | `removeReaction` | `DELETE /posts/{postId}/reactions` | User |
 | `getReactions` | `GET /posts/{postId}/reactions` | Public Application or User |
@@ -88,7 +89,7 @@ Social base path: `/api/sdk/social`. Content base path: `/api/sdk/content/posts`
 | `getComments` | `GET /posts/{postId}/comments` | Public Application or User |
 | `updateComment` | `PATCH /comments/{commentId}` | User |
 | `deleteComment` | `DELETE /comments/{commentId}` | User |
-| `getPostStats` | `GET /posts/stats?postIds=...` | Public Application or User |
+| `getPostStats` | `GET /posts/stats?postIds=...` | User |
 | `share` | `POST /posts/{postId}/shares` | User |
 | `repost` | `POST /posts/{postId}/reposts` | User |
 | `removeRepost` | `DELETE /posts/{postId}/reposts` | User |
@@ -110,14 +111,22 @@ final reply = await social.replyToComment(
   parentCommentId: comments.first.id,
   text: 'A reply',
 );
-final feed = await social.getFeed(page: 1, pageSize: 20);
+final firstPage = await social.getFeed(pageSize: 20);
+final secondPage = firstPage.hasMore
+    ? await social.getFeed(cursor: firstPage.nextCursor, pageSize: 20)
+    : null;
 final stats = await social.getPostStats([post.id]);
 ```
 
-`getFeed`, `getPost`, `getPosts`, `getMyBookmarks` and `getHashtagPosts` return
-`SocialPost`, including its Project Media attachment references. The API returns
+`getFeed` returns a `SocialFeedPage` envelope (`items`, `nextCursor`, `hasMore`)
+for cursor-based pagination. `getPost`, `getPosts`, `getMyBookmarks` and
+`getHashtagPosts` return `SocialPost` collections/projections, including Project
+Media attachment references. The API returns
 flat paginated comments; use `SocialCommentTree.fromComments` to project loaded
 pages into a local tree.
+Post and comment ownership is exposed as `ownerAccountId`; Project social graph
+and reaction DTOs expose canonical Account identifiers. Legacy response property
+names are accepted during rollout, but serialization uses canonical Account names.
 `Comment` also exposes `reactionCount` and `myReaction` when the backend includes
 them.
 
@@ -157,30 +166,30 @@ final matches = await social.searchUsers('ali', page: 1, pageSize: 30);
 
 | SDK method | HTTP method and route | Authentication |
 |---|---|---|
-| `followUser` | `POST /users/{targetUserId}/follow` | User |
-| `unfollowUser` | `DELETE /users/{targetUserId}/follow` | User |
-| `getFollowers` | `GET /users/{userId}/followers` | User |
-| `getFollowing` | `GET /users/{userId}/following` | User |
-| `getSocialGraphStats` | `GET /users/{userId}/social-stats` | User |
+| `followUser` | `POST /users/{targetAccountId}/follow` | User |
+| `unfollowUser` | `DELETE /users/{targetAccountId}/follow` | User |
+| `getFollowers` | `GET /users/{accountId}/followers` | User |
+| `getFollowing` | `GET /users/{accountId}/following` | User |
+| `getSocialGraphStats` | `GET /users/{accountId}/social-stats` | User |
 | `getMyFollowRequests` | `GET /me/follow-requests` | User |
 | `acceptFollowRequest` | `POST /follow-requests/{followId}/accept` | User |
 | `declineFollowRequest` | `POST /follow-requests/{followId}/decline` | User |
-| `muteUser` | `POST /users/{targetUserId}/mute` | User |
-| `unmuteUser` | `DELETE /users/{targetUserId}/mute` | User |
+| `muteUser` | `POST /users/{targetAccountId}/mute` | User |
+| `unmuteUser` | `DELETE /users/{targetAccountId}/mute` | User |
 | `getMyMutedUsers` | `GET /me/muted-users` | User |
 
-Following a public account returns an `Accepted` relation. Following a private
+Follow graph route identifiers are Project Account IDs (not Application User IDs). Following a public account returns an `Accepted` relation. Following a private
 account returns a `Pending` follow request. Accept/decline methods require the
 `followId` returned by the incoming follow-request list, not the requester
 user ID.
 
 ```dart
-final result = await social.followUser(targetUserId);
+final result = await social.followUser(targetAccountId);
 if (result.isPending) {
   // Wait for the private account owner to approve the request.
 }
-final followers = await social.getFollowers(targetUserId);
-final graph = await social.getSocialGraphStats(targetUserId);
+final followers = await social.getFollowers(targetAccountId);
+final graph = await social.getSocialGraphStats(targetAccountId);
 ```
 
 ### Bookmarks and profile privacy
@@ -288,7 +297,10 @@ post owner). Voter identities are never included in the poll response.
 ## Pagination and validation
 
 Most Social list endpoints use page-number pagination starting at 1, with a
-maximum `pageSize` of 100. Hashtag search/post endpoints cap page size at 50.
+maximum `pageSize` of 100. The chronological feed is the exception: it uses an
+opaque `cursor` and returns `SocialFeedPage` with `items`, `nextCursor`, and
+`hasMore`; do not manufacture or decode cursor values. Hashtag search/post
+endpoints cap page size at 50.
 The service validates GUID route identifiers, page values, comment length,
 reaction strings, audience values, hashtag length and poll input before sending
 requests. These checks are for early client feedback and are not a security

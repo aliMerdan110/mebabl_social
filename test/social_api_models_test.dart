@@ -6,7 +6,7 @@ void main() {
     test('parses the Social PostDto and attachment contract', () {
       final post = SocialPost.fromJson({
         'id': '10000000-0000-0000-0000-000000000001',
-        'ownerId': '20000000-0000-0000-0000-000000000001',
+        'ownerAccountId': '20000000-0000-0000-0000-000000000001',
         'text': 'Hello #Babilo',
         'createdAt': '2026-11-24T10:00:00Z',
         'visibility': 'Followers',
@@ -21,42 +21,80 @@ void main() {
             'isPublic': false,
             'createdAt': '2026-11-24T10:00:00Z',
             'mediaAssetId': '30000000-0000-0000-0000-000000000002',
-          }
+          },
         ],
       });
 
       expect(post.visibility, 'Followers');
+      expect(post.ownerAccountId, '20000000-0000-0000-0000-000000000001');
+      expect(post.toJson().containsKey('ownerAccountId'), isTrue);
+      expect(post.toJson().containsKey('ownerId'), isFalse);
       expect(post.attachments.single.name, 'photo.jpg');
       expect(post.attachments.single.isProjectMedia, isTrue);
-      expect(post.attachments.single.mediaAssetId, '30000000-0000-0000-0000-000000000002');
+      expect(
+        post.attachments.single.mediaAssetId,
+        '30000000-0000-0000-0000-000000000002',
+      );
       expect(post.toJson()['attachments'], hasLength(1));
-      expect(post.toJson()['attachments'][0].containsKey('storageFileId'), isFalse);
+      expect(
+        post.toJson()['attachments'][0].containsKey('storageFileId'),
+        isFalse,
+      );
       expect(post.toJson()['attachments'][0].containsKey('url'), isFalse);
     });
   });
 
-
-  group('SocialPostAttachment', () {
-    test('never exposes server content URLs; delivery is resolved from MediaAsset ID', () {
-      final attachment = SocialPostAttachment.fromJson({
-        'id': '30000000-0000-0000-0000-000000000003',
-        'type': 'Image',
-        'order': 0,
-        'name': 'photo.jpg',
-        'contentType': 'image/jpeg',
-        'size': 64,
-        'isPublic': true,
-        'createdAt': '2026-11-24T10:00:00Z',
-        'mediaAssetId': '40000000-0000-0000-0000-000000000001',
-        'url': '/api/sdk/media/40000000-0000-0000-0000-000000000001/content',
+  group('SocialFeedPage', () {
+    test('parses the cursor response envelope and Account-owned posts', () {
+      final page = SocialFeedPage.fromJson({
+        'items': [
+          {
+            'id': '10000000-0000-0000-0000-000000000001',
+            'ownerAccountId': '20000000-0000-0000-0000-000000000001',
+            'text': 'Feed item',
+            'createdAt': '2026-12-13T10:00:00Z',
+            'visibility': 'Public',
+            'attachments': [],
+          },
+        ],
+        'nextCursor': 'opaque-cursor-value',
+        'hasMore': true,
       });
 
-      expect(attachment.isProjectMedia, isTrue);
-      expect(attachment.mediaAssetId, '40000000-0000-0000-0000-000000000001');
-      expect(attachment.toJson().containsKey('url'), isFalse);
-      expect(attachment.toJson().containsKey('path'), isFalse);
-      expect(attachment.toJson().containsKey('storageFileId'), isFalse);
+      expect(page.items, hasLength(1));
+      expect(
+        page.items.single.ownerAccountId,
+        '20000000-0000-0000-0000-000000000001',
+      );
+      expect(page.nextCursor, 'opaque-cursor-value');
+      expect(page.hasMore, isTrue);
     });
+  });
+
+  group('SocialPostAttachment', () {
+    test(
+      'never exposes server content URLs; delivery is resolved from MediaAsset ID',
+      () {
+        final attachment = SocialPostAttachment.fromJson({
+          'id': '30000000-0000-0000-0000-000000000003',
+          'type': 'Image',
+          'order': 0,
+          'name': 'photo.jpg',
+          'contentType': 'image/jpeg',
+          'size': 64,
+          'isPublic': true,
+          'createdAt': '2026-11-24T10:00:00Z',
+          'mediaAssetId': '40000000-0000-0000-0000-000000000001',
+          'url': '/api/sdk/media/40000000-0000-0000-0000-000000000001/content',
+        });
+
+        expect(attachment.isProjectMedia, isTrue);
+        expect(attachment.mediaAssetId, '40000000-0000-0000-0000-000000000001');
+        expect(attachment.toJson().containsKey('url'), isFalse);
+        expect(attachment.toJson().containsKey('path'), isFalse);
+        expect(attachment.toJson().containsKey('storageFileId'), isFalse);
+      },
+    );
 
     test('keeps historical metadata without a legacy delivery fallback', () {
       final attachment = SocialPostAttachment.fromJson({
@@ -81,13 +119,16 @@ void main() {
     test('parses accepted and pending follow states', () {
       final result = FollowResult.fromJson({
         'followId': '10000000-0000-0000-0000-000000000001',
-        'followerUserId': '20000000-0000-0000-0000-000000000001',
-        'followedUserId': '30000000-0000-0000-0000-000000000001',
+        'followerAccountId': '20000000-0000-0000-0000-000000000001',
+        'followedAccountId': '30000000-0000-0000-0000-000000000001',
         'status': 'Pending',
         'createdAt': '2026-11-24T10:00:00Z',
       });
       expect(result.isPending, isTrue);
       expect(result.isAccepted, isFalse);
+      expect(result.followerAccountId, '20000000-0000-0000-0000-000000000001');
+      expect(result.toJson().containsKey('followerAccountId'), isTrue);
+      expect(result.toJson().containsKey('followerUserId'), isFalse);
     });
 
     test('parses follow request, connection, graph stats and muted user', () {
@@ -102,7 +143,7 @@ void main() {
       expect(request.username, 'sam');
 
       final connection = SocialConnectionUser.fromJson({
-        'userId': '20000000-0000-0000-0000-000000000001',
+        'accountId': '20000000-0000-0000-0000-000000000001',
         'username': 'sam',
         'displayName': 'Sam',
         'avatarUrl': null,
@@ -121,13 +162,13 @@ void main() {
       expect(stats.isPrivateAccount, isTrue);
 
       final muted = MutedUser.fromJson({
-        'userId': '20000000-0000-0000-0000-000000000001',
+        'accountId': '20000000-0000-0000-0000-000000000001',
         'username': 'sam',
         'displayName': null,
         'avatarUrl': null,
         'mutedAtUtc': '2026-11-24T10:00:00Z',
       });
-      expect(muted.userId, connection.userId);
+      expect(muted.accountId, connection.accountId);
     });
   });
 
@@ -186,11 +227,14 @@ void main() {
       final reaction = CommentReaction.fromJson({
         'id': '10000000-0000-0000-0000-000000000001',
         'commentId': '20000000-0000-0000-0000-000000000001',
-        'userId': '30000000-0000-0000-0000-000000000001',
+        'accountId': '30000000-0000-0000-0000-000000000001',
         'type': 'Haha',
         'createdAt': '2026-11-24T10:00:00Z',
       });
       expect(reaction.type, SocialCommentReactionType.haha);
+      expect(reaction.accountId, '30000000-0000-0000-0000-000000000001');
+      expect(reaction.toJson().containsKey('accountId'), isTrue);
+      expect(reaction.toJson().containsKey('userId'), isFalse);
       expect(SocialCommentReactionType.values, contains('Haha'));
     });
   });
@@ -253,7 +297,8 @@ void main() {
         'userId': '20000000-0000-0000-0000-000000000001',
         'username': 'sam',
         'displayName': 'Sam',
-        'avatarUrl': '/api/sdk/media/50000000-0000-0000-0000-000000000001/content',
+        'avatarUrl':
+            '/api/sdk/media/50000000-0000-0000-0000-000000000001/content',
         'bio': 'Hello',
         'isPrivateAccount': true,
         'isFollowing': false,

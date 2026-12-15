@@ -1,19 +1,18 @@
 name: mebabl_social
 description: Typed Flutter SDK for the Babilo Social API.
-version: 2.0.2
-
+version: 3.0.2
 repository: https://github.com/aliMerdan110/Mebabl.Sdk
 
 homepage: https://mebabl.com
 issue_tracker: https://github.com/aliMerdan110/Mebabl.Sdk/issues
 
 environment:
-  sdk: ">=3.8.1 <4.0.0"
-  flutter: ">=3.32.0"
+  sdk: ">=3.9.2 <4.0.0"
+  flutter: ">=3.35.0"
 
 dependencies:
-  mebabl_core: ^1.4.0
-  mebabl_storage: ^2.0.2
+  mebabl_core: ^1.6.1
+  mebabl_storage: ^2.3.0
 
 dev_dependencies:
   flutter_test:

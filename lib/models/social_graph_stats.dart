@@ -14,7 +14,8 @@ class SocialGraphStats {
     required this.isPrivateAccount,
   });
 
-  factory SocialGraphStats.fromJson(Map<String, dynamic> json) => SocialGraphStats(
+  factory SocialGraphStats.fromJson(Map<String, dynamic> json) =>
+      SocialGraphStats(
         followersCount: _integer(json, 'followersCount'),
         followingCount: _integer(json, 'followingCount'),
         isFollowing: _boolean(json, 'isFollowing'),
@@ -23,12 +24,12 @@ class SocialGraphStats {
       );
 
   Map<String, dynamic> toJson() => {
-        'followersCount': followersCount,
-        'followingCount': followingCount,
-        'isFollowing': isFollowing,
-        'hasPendingFollowRequest': hasPendingFollowRequest,
-        'isPrivateAccount': isPrivateAccount,
-      };
+    'followersCount': followersCount,
+    'followingCount': followingCount,
+    'isFollowing': isFollowing,
+    'hasPendingFollowRequest': hasPendingFollowRequest,
+    'isPrivateAccount': isPrivateAccount,
+  };
 }
 
 int _integer(Map<String, dynamic> json, String key) {

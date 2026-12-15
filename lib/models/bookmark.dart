@@ -11,16 +11,16 @@ class Bookmark {
   });
 
   factory Bookmark.fromJson(Map<String, dynamic> json) => Bookmark(
-        id: _requiredString(json, 'id'),
-        postId: _requiredString(json, 'postId'),
-        createdAt: _requiredDateTime(json, 'createdAt'),
-      );
+    id: _requiredString(json, 'id'),
+    postId: _requiredString(json, 'postId'),
+    createdAt: _requiredDateTime(json, 'createdAt'),
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'postId': postId,
-        'createdAt': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'postId': postId,
+    'createdAt': createdAt.toIso8601String(),
+  };
 }
 
 String _requiredString(Map<String, dynamic> json, String key) {

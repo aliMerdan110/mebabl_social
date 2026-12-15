@@ -17,7 +17,8 @@ class SocialPollOption {
     this.percentage,
   });
 
-  factory SocialPollOption.fromJson(Map<String, dynamic> json) => SocialPollOption(
+  factory SocialPollOption.fromJson(Map<String, dynamic> json) =>
+      SocialPollOption(
         id: _requiredString(json, 'id'),
         text: _requiredString(json, 'text'),
         displayOrder: _integer(json, 'displayOrder'),
@@ -27,13 +28,13 @@ class SocialPollOption {
       );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'text': text,
-        'displayOrder': displayOrder,
-        'voteCount': voteCount,
-        'percentage': percentage,
-        'isSelected': isSelected,
-      };
+    'id': id,
+    'text': text,
+    'displayOrder': displayOrder,
+    'voteCount': voteCount,
+    'percentage': percentage,
+    'isSelected': isSelected,
+  };
 }
 
 /// Poll response returned by create, get and vote endpoints.
@@ -97,20 +98,20 @@ class SocialPoll {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'postId': postId,
-        'question': question,
-        'allowsMultipleChoices': allowsMultipleChoices,
-        'allowVoteChanges': allowVoteChanges,
-        'hideResultsUntilVoted': hideResultsUntilVoted,
-        'isClosed': isClosed,
-        'closesAtUtc': closesAtUtc?.toIso8601String(),
-        'createdAt': createdAt.toIso8601String(),
-        'totalVotes': totalVotes,
-        'hasVoted': hasVoted,
-        'canVote': canVote,
-        'options': options.map((item) => item.toJson()).toList(),
-      };
+    'id': id,
+    'postId': postId,
+    'question': question,
+    'allowsMultipleChoices': allowsMultipleChoices,
+    'allowVoteChanges': allowVoteChanges,
+    'hideResultsUntilVoted': hideResultsUntilVoted,
+    'isClosed': isClosed,
+    'closesAtUtc': closesAtUtc?.toIso8601String(),
+    'createdAt': createdAt.toIso8601String(),
+    'totalVotes': totalVotes,
+    'hasVoted': hasVoted,
+    'canVote': canVote,
+    'options': options.map((item) => item.toJson()).toList(),
+  };
 }
 
 Map<String, dynamic> _asMap(dynamic value) {
