@@ -4,12 +4,54 @@ Typed Flutter/Dart client for the Babilo/Mebabl Platform Social API. The SDK
 reuses the application's initialized `MebablCore` instance for API base URL,
 public Application JWT, authenticated User JWT, token storage and HTTP transport.
 
+## Project Account profiles
+
+`MebablSocialService` exposes a `profiles` client for the backend's
+`/api/sdk/profiles` routes. It reads the signed-in profile, reads other
+Project Account profiles, updates profile details, and manages avatar/cover
+references.
+
+```dart
+final social = MebablSocialService(core: core);
+final myProfile = await social.profiles.getMyProfile();
+
+final updated = await social.profiles.updateMyProfile(
+  username: 'sam',
+  displayName: 'Sam',
+  bio: 'Hello from Babilo',
+);
+
+// Uploads with Unlisted visibility, waits for Media status Ready, then links
+// the MediaAsset to the signed-in Account through /me/avatar.
+final withAvatar = await social.profiles.uploadAndSetAvatar(
+  filePath: imagePath,
+);
+
+final withCover = await social.profiles.uploadAndSetCover(
+  filePath: coverPath,
+);
+
+await social.profiles.removeAvatar();
+await social.profiles.removeCover();
+
+// Dispose the parent service when no longer needed. The Profiles client shares
+// its Media service with MebablSocialService.
+social.dispose();
+```
+
+Profile image linking is performed only after the uploaded MediaAsset is an
+image, has `Unlisted` visibility, and reaches `Ready`. The backend remains the
+authoritative check for same-Project Account ownership, moderation, and Media
+Rules. The SDK does not delete the previous MediaAsset when an avatar or cover
+is replaced because an asset may be referenced by another resource.
+
+
 ## Requirements
 
 - Dart SDK `>=3.9.2 <4.0.0`
 - Flutter
-- `mebabl_core: ^1.6.1`
-- `mebabl_storage: ^2.2.0`
+- `mebabl_core: ^1.6.2`
+- `mebabl_storage: ^2.3.1`
 - Register the signed-in `mebabl_auth` provider with `MebablCore` before using
   methods that require an Application User JWT.
 
@@ -17,9 +59,9 @@ public Application JWT, authenticated User JWT, token storage and HTTP transport
 
 ```yaml
 dependencies:
-  mebabl_core: ^1.6.1
-  mebabl_storage: ^2.2.0
-  mebabl_social: ^3.0.0
+  mebabl_core: ^1.6.2
+  mebabl_storage: ^2.3.1
+  mebabl_social: ^3.1.0
 ```
 
 For a local workspace, use a path dependency:
@@ -54,8 +96,8 @@ final publicSocial = MebablSocialService(
 ```
 
 The public-read option applies only to endpoints whose controller policy is
-`ApplicationPublicOrUser`: post reads, post/comment reactions, comments, comment
-reactions, poll retrieval and hashtag discovery. `getPostStats` always uses the
+`ApplicationPublicOrUser`: profile reads, post reads, post/comment reactions,
+comments, comment reactions, poll retrieval and hashtag discovery. `getPostStats` always uses the
 User JWT because its response includes viewer-specific reaction/repost state. These read endpoints
 still enforce post visibility, account privacy, block checks, application scope
 and rate limits on the backend. The option does not make the feed, followers, bookmarks, own privacy settings
@@ -364,10 +406,10 @@ a `mediaAssetId` cannot be delivered; there is no fallback to an older storage r
 
 ## Features outside these APIs
 
-Mention suggestions, notification transport, chat delivery, story publishing,
-profile editing and a SignalR Social stream belong to their own API/SDK modules.
-Social discovery exposes user search; profile reads and edits remain in the
-Profiles API.
+Mention suggestions, notification transport, chat delivery, story publishing
+and a SignalR Social stream belong to their own API/SDK modules. Social discovery
+exposes user search. Profile reads and edits are exposed through the
+`MebablSocialService.profiles` client backed by the separate Profiles API.
 
 ## Error handling
 

@@ -21,4 +21,6 @@ export 'models/social_poll.dart';
 export 'models/social_post.dart';
 export 'models/social_user_search_result.dart';
 export 'models/user_privacy.dart';
+export 'models/user_profile.dart';
+export 'src/mebabl_profile_service.dart';
 export 'src/mebabl_social_service.dart';

@@ -21,6 +21,8 @@ import 'package:mebabl_social/models/social_post.dart';
 import 'package:mebabl_social/models/social_user_search_result.dart';
 import 'package:mebabl_social/models/user_privacy.dart';
 
+import 'mebabl_profile_service.dart';
+
 /// Canonical reaction values understood by the post Social API.
 ///
 /// The backend's aggregate `likes` counter counts the exact value `Like`.
@@ -39,8 +41,8 @@ abstract final class SocialReactionType {
 /// Endpoints explicitly protected by `ApplicationPublicOrUser` can optionally
 /// use the public Application JWT by setting
 /// [usePublicApplicationTokenForPublicReads] to true. The public token is
-/// read-only and is never used for follow, comment, bookmark, vote, privacy or
-/// mention-inbox mutations.
+/// read-only and is never used for profile updates, follow, comment, bookmark,
+/// vote, privacy or mention-inbox mutations.
 class MebablSocialService {
   static const String defaultBasePath = '/api/sdk/social';
   static const String defaultContentBasePath = '/api/sdk/content/posts';
@@ -66,6 +68,13 @@ class MebablSocialService {
   final MebablStorageService _mediaService;
   final bool _ownsMediaService;
 
+  /// Profile and avatar/cover APIs, sharing this service's Project Media client.
+  late final MebablProfileService profiles = MebablProfileService(
+    core: core,
+    usePublicApplicationTokenForPublicReads: usePublicApplicationTokenForPublicReads,
+    mediaService: _mediaService,
+  );
+
   MebablSocialService({
     required this.core,
     this.basePath = defaultBasePath,
@@ -87,6 +96,7 @@ class MebablSocialService {
 
   /// Closes only the Media service created internally by this Social service.
   void dispose() {
+    profiles.dispose();
     if (_ownsMediaService) _mediaService.dispose();
   }
 

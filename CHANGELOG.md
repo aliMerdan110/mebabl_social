@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.1.0
+
+- Added Project Account profile read and update APIs.
+- Added avatar and cover linking/removal APIs.
+- Added upload-and-set helpers that upload profile images as Unlisted and wait for Media processing to reach Ready before linking them.
+- Reuses the existing Project Media service and enforces the backend profile image contract on the client.
+
+
 ## 3.0.2
 
 - Remove unnecessary string escapes in model validation messages.
